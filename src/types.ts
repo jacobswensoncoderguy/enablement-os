@@ -1,25 +1,31 @@
-export type Cap = 'efficiency' | 'protect' | 'automate' | 'connect' | 'carbon' | 'altitude' | 'other'
 export type Stop = 'ask' | 'size' | 'plan' | 'build' | 'live' | 'closed'
-export type Level = 'L1' | 'L2' | 'L3' | 'L4' | null
-export type FieldChange = 'new_process' | 'do_differently' | 'know'
-export type SponsorLevel = 'exec' | 'senior' | null
-export type Role = 'lead' | 'core' | 'consult'
-export type WorkType = 'run' | 'launch' | 'build' | 'break_fix'
 export type GateKey = 'sponsor' | 'capacity' | 'go' | 'ready' | 'proven'
+export type Role = 'lead' | 'core' | 'consult'
+
+// The one number an initiative is meant to move. The last history value is "now".
+export interface Kpi {
+  name: string
+  unit: '%' | 'days' | '$K' | '#'
+  kind: 'leading' | 'lagging'
+  better: 'up' | 'down'
+  baseline: number
+  target: number
+  history: number[] // weekly readings, oldest first
+}
 
 export interface Person {
   id: string
   name: string
   title: string
-  capacity: number
+  capacity: number // effort points per season
   on_leave: boolean
 }
 
 export interface Season {
   id: string
-  name: string // "Season 1"
-  span: string // "Jan to Mar 2027"
-  theme: Cap[]
+  name: string
+  span: string
+  theme: string[]
   outcomes: string[]
 }
 
@@ -28,28 +34,21 @@ export interface Item {
   key: string
   title: string
   summary: string
-  capability: Cap
-  capability2: Cap | null
   story_arc: string
-  work_type: WorkType
-  level: Level
-  source: 'gtm_hq' | 'jira' | 'team'
-  external_key: string | null
-  sponsor_name: string | null
-  sponsor_level: SponsorLevel
-  revenue_number: number | null
-  company_priority: string | null
-  commercial: boolean
-  field_change: FieldChange
-  size: [number, number, number, number] // reach, how much is new, teams involved, change for the field (1-3 each)
   stop: Stop
-  backlog: boolean
   season: string
-  field_activation: string | null // ISO date
-  release_month: string | null // YYYY-MM
-  readiness: number // 0-5: none, Know, Say, Show, Do, Prove
-  gates: Record<GateKey, boolean>
-  flags: string[] // causes noted when work slips, e.g. "Late content"
+  backlog: boolean
+  sponsor_name: string | null
+  revenue_number: number | null // influenced pipeline, $
+  field_activation: string | null // launch date, ISO
+  points: number // effort, Fibonacci
+  value: number // cost-of-delay parts, Fibonacci
+  urgency: number
+  risk: number
+  rank: number // order inside a board cell
+  kpi: Kpi | null
+  gates: Record<GateKey, boolean> // the one sign-off per gate a person gives
+  flags: string[]
   notes: string
   created_at: string
   stop_entered_at: string

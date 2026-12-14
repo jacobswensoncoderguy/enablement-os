@@ -1,96 +1,65 @@
-// Sample data only. Fictional people and items; no real company data.
-import type { Assignment, Data, GateKey, Item, Person, Role, Season, Stop } from './types'
-
-export const STORY_ARCS: { name: string; owner: string }[] = [
-  { name: 'Partner growth', owner: 'p1' },
-  { name: 'Safety culture', owner: 'p2' },
-  { name: 'Field operations', owner: 'p3' },
-  { name: 'Integrations', owner: 'p4' },
-  { name: 'Sustainability', owner: 'p5' },
-  { name: 'New logo motion', owner: 'p6' },
-  { name: 'Customer expansion', owner: 'p7' },
-  { name: 'Seller onboarding', owner: 'p8' },
-]
-
-export const PRIORITIES = [
-  'Grow partner revenue', 'Win in enterprise', 'Lead in safety', 'Platform integrations',
-  'Sustainability leadership', 'Operational efficiency', 'Customer retention',
-]
+// Sample data only. Every person, initiative, sponsor and number here is made up.
+import type { Assignment, Data, GateKey, Item, Kpi, Person, Role, Stop } from './types'
 
 const people: Person[] = [
-  ['p1', 'Morgan Lee', 'Partner enablement lead'],
-  ['p2', 'Priya Shah', 'Program manager'],
-  ['p3', 'Dana Ortiz', 'Content strategist'],
-  ['p4', 'Sam Whitaker', 'Technical enablement'],
-  ['p5', 'Alex Kim', 'Instructional designer'],
-  ['p6', 'Jordan Reyes', 'Sales coach'],
-  ['p7', 'Taylor Brooks', 'Readiness analyst'],
-  ['p8', 'Casey Nguyen', 'Onboarding lead'],
-].map(([id, name, title]) => ({ id, name, title, capacity: 40, on_leave: id === 'p5' }))
-
-const seasons: Season[] = [
-  { id: 's1', name: 'Season 1', span: 'Jan to Mar 2027', theme: ['protect', 'connect'], outcomes: [
-    'Field ready for the January kickoff', 'First monthly release activated end to end', 'Every request enters through one front door with a sponsor'] },
-  { id: 's2', name: 'Season 2', span: 'Apr to Jun 2027', theme: ['efficiency', 'automate'], outcomes: [
-    'Partner path live in two regions', 'Coaching built into weekly reviews', 'Cycle time under 30 days'] },
+  { id: 'p1', name: 'Morgan Lee', title: 'Enablement lead', capacity: 21, on_leave: false },
+  { id: 'p2', name: 'Priya Shah', title: 'Program manager', capacity: 21, on_leave: false },
+  { id: 'p3', name: 'Dana Ortiz', title: 'Content strategist', capacity: 18, on_leave: false },
+  { id: 'p4', name: 'Sam Whitaker', title: 'Partner enablement', capacity: 21, on_leave: false },
+  { id: 'p5', name: 'Jordan Reyes', title: 'Learning designer', capacity: 18, on_leave: false },
+  { id: 'p6', name: 'Taylor Brooks', title: 'Sales coach', capacity: 21, on_leave: false },
+  { id: 'p7', name: 'Casey Nguyen', title: 'Enablement analyst', capacity: 13, on_leave: false },
 ]
 
-type Row = Partial<Item> & { title: string; team?: [string, Role][] }
-const GATE_ORDER: GateKey[] = ['sponsor', 'capacity', 'go', 'ready', 'proven']
-const STOP_GATES: Record<Stop, number> = { ask: 0, size: 1, plan: 2, build: 3, live: 4, closed: 5 }
-
-const rows: Row[] = [
-  { title: 'Safety scorecard rollout', capability: 'protect', story_arc: 'Safety culture', sponsor_level: 'exec', commercial: true, field_change: 'new_process', level: 'L1', size: [3, 3, 2, 3], stop: 'build', field_activation: '2027-02-02', release_month: '2027-02', readiness: 3, source: 'gtm_hq', external_key: 'GTMHQ-412', team: [['p2', 'lead'], ['p3', 'core'], ['p7', 'consult']], created_at: '2026-11-02' },
-  { title: 'Dispatch partner demo kit', capability: 'connect', story_arc: 'Partner growth', sponsor_level: 'exec', commercial: true, field_change: 'do_differently', level: 'L2', size: [2, 1, 1, 1], stop: 'build', field_activation: '2027-01-20', release_month: '2027-01', readiness: 4, team: [['p1', 'lead'], ['p4', 'core']], created_at: '2026-11-10' },
-  { title: 'Partner onboarding path', capability: 'efficiency', capability2: 'connect', story_arc: 'Partner growth', sponsor_level: 'exec', commercial: true, field_change: 'new_process', level: 'L1', size: [2, 2, 1, 1], stop: 'plan', field_activation: '2027-03-03', release_month: '2027-03', readiness: 1, source: 'jira', external_key: 'ENAB-88', team: [['p1', 'lead'], ['p8', 'core'], ['p5', 'consult']], created_at: '2026-11-18' },
-  { title: 'Driver safety talk track', capability: 'protect', story_arc: 'Safety culture', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L1', size: [2, 1, 1, 1], stop: 'live', field_activation: '2026-12-08', release_month: '2026-12', readiness: 4, team: [['p6', 'lead'], ['p3', 'consult']], created_at: '2026-10-20', live_at: '2026-12-08' },
-  { title: 'Integrations certification', capability: 'connect', story_arc: 'Integrations', sponsor_level: 'senior', commercial: true, field_change: 'new_process', level: 'L2', size: [2, 2, 2, 2], stop: 'build', field_activation: '2027-02-17', release_month: '2027-02', readiness: 2, team: [['p4', 'lead'], ['p7', 'core']], flags: ['Late SME review'], created_at: '2026-11-05' },
-  { title: 'Workflow automation primer', capability: 'automate', story_arc: 'Field operations', sponsor_level: 'senior', commercial: false, field_change: 'know', level: 'L3', size: [1, 1, 1, 1], stop: 'size', field_activation: '2027-03-24', team: [['p3', 'lead']], created_at: '2026-12-01' },
-  { title: 'Legacy portal retirement', capability: 'other', story_arc: 'Field operations', sponsor_level: 'senior', commercial: false, field_change: 'know', level: null, size: [3, 3, 3, 2], stop: 'ask', backlog: true, field_activation: null, team: [], created_at: '2026-11-25' },
-  { title: 'Field coaching pilot', capability: 'protect', capability2: 'efficiency', story_arc: 'Customer expansion', sponsor_level: null, sponsor_name: null, commercial: true, field_change: 'new_process', level: 'L2', size: [2, 2, 2, 1], stop: 'ask', field_activation: '2027-02-24', team: [], created_at: '2026-12-05', stop_entered_at: '2026-12-05' },
-  { title: 'Partner pricing refresher', capability: 'connect', story_arc: 'New logo motion', sponsor_level: 'senior', commercial: true, field_change: 'know', level: 'L2', size: [2, 2, 2, 2], stop: 'size', field_activation: '2027-03-10', team: [['p1', 'lead'], ['p6', 'core']], created_at: '2026-12-02' },
-  { title: 'Regional launch kit', capability: 'connect', story_arc: 'New logo motion', sponsor_level: 'exec', commercial: true, field_change: 'do_differently', level: 'L1', size: [3, 2, 2, 2], stop: 'plan', field_activation: '2027-01-27', release_month: '2027-01', readiness: 1, source: 'gtm_hq', external_key: 'GTMHQ-430', team: [['p6', 'lead'], ['p2', 'core'], ['p3', 'core']], created_at: '2026-11-12' },
-  { title: 'Fleet electrification pitch', capability: 'carbon', story_arc: 'Sustainability', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L3', size: [2, 2, 1, 1], stop: 'ask', field_activation: '2027-05-05', season: 's2', team: [], created_at: '2026-12-09' },
-  { title: 'Kickoff certification lab', capability: 'efficiency', story_arc: 'Seller onboarding', sponsor_level: 'exec', commercial: false, field_change: 'new_process', level: 'L1', size: [3, 2, 2, 2], stop: 'build', field_activation: '2027-01-12', release_month: '2027-01', readiness: 3, team: [['p8', 'lead'], ['p5', 'core'], ['p7', 'core']], created_at: '2026-10-28' },
-  { title: 'Renewal risk playbook', capability: 'other', story_arc: 'Customer expansion', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L2', size: [2, 2, 1, 2], stop: 'build', field_activation: '2027-02-09', release_month: '2027-02', readiness: 2, team: [['p7', 'lead'], ['p6', 'consult']], flags: ['Late content'], created_at: '2026-11-03' },
-  { title: 'Video telematics objection guide', capability: 'protect', story_arc: 'New logo motion', sponsor_level: 'senior', commercial: true, field_change: 'know', level: 'L2', size: [1, 1, 1, 1], stop: 'live', field_activation: '2026-11-30', release_month: '2026-11', readiness: 5, team: [['p3', 'lead']], created_at: '2026-10-15', live_at: '2026-11-30' },
-  { title: 'Manager coaching cadence', capability: 'efficiency', story_arc: 'Customer expansion', sponsor_level: 'exec', commercial: false, field_change: 'new_process', level: 'L3', size: [2, 2, 2, 2], stop: 'ask', field_activation: '2027-04-14', season: 's2', team: [], created_at: '2026-12-10' },
-  { title: 'API partner sandbox walkthrough', capability: 'connect', story_arc: 'Integrations', sponsor_level: 'senior', commercial: false, field_change: 'know', level: 'L3', size: [1, 2, 1, 1], stop: 'closed', field_activation: '2026-11-15', release_month: '2026-11', readiness: 5, team: [['p4', 'lead']], created_at: '2026-10-01', live_at: '2026-11-16', gatesAll: true } as Row,
-  { title: 'Compliance refresher Q1', capability: 'protect', story_arc: 'Safety culture', sponsor_level: 'senior', commercial: false, field_change: 'know', level: 'L4', size: [3, 1, 1, 1], stop: 'build', work_type: 'run', field_activation: '2027-01-31', release_month: '2027-01', readiness: 3, team: [['p2', 'consult'], ['p5', 'core']], created_at: '2026-11-20' },
-  { title: 'Deal desk handoff fix', capability: 'other', story_arc: 'Field operations', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L2', size: [1, 1, 2, 1], stop: 'build', work_type: 'break_fix', field_activation: '2027-01-08', release_month: '2027-01', readiness: 3, team: [['p2', 'lead']], flags: ['Scope change'], created_at: '2026-12-04' },
-  { title: 'Route optimization story', capability: 'efficiency', story_arc: 'Sustainability', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L2', size: [2, 1, 1, 2], stop: 'live', field_activation: '2026-12-01', release_month: '2026-12', readiness: 4, team: [['p5', 'lead'], ['p3', 'consult']], created_at: '2026-10-25', live_at: '2026-12-02' },
-  { title: 'Win story library', capability: 'other', story_arc: 'New logo motion', sponsor_level: 'senior', commercial: true, field_change: 'know', level: 'L3', size: [2, 1, 1, 1], stop: 'build', work_type: 'run', field_activation: '2027-02-28', release_month: '2027-02', readiness: 2, team: [['p3', 'core'], ['p6', 'consult']], flags: ['Late content'], created_at: '2026-11-08' },
-  { title: 'Asset tracking first call', capability: 'connect', story_arc: 'Partner growth', sponsor_level: 'senior', commercial: true, field_change: 'do_differently', level: 'L2', size: [2, 2, 1, 1], stop: 'build', field_activation: '2027-02-20', release_month: '2027-02', readiness: 1, team: [['p1', 'core'], ['p4', 'consult']], flags: ['Late SME review'], created_at: '2026-11-22' },
-  { title: 'New hire week one', capability: 'efficiency', story_arc: 'Seller onboarding', sponsor_level: 'senior', commercial: false, field_change: 'do_differently', level: 'L1', size: [2, 1, 1, 1], stop: 'build', work_type: 'run', field_activation: '2027-01-05', release_month: '2027-01', readiness: 4, team: [['p8', 'lead']], created_at: '2026-11-01' },
-  { title: 'Executive briefing deck refresh', capability: 'other', story_arc: 'Customer expansion', sponsor_level: 'exec', commercial: true, field_change: 'know', level: 'L4', size: [1, 1, 1, 1], stop: 'build', field_activation: '2027-01-15', release_month: '2027-01', readiness: 3, team: [['p6', 'core']], flags: ['Scope change'], created_at: '2026-11-30' },
-  { title: 'Hazard alerts launch', capability: 'protect', story_arc: 'Safety culture', sponsor_level: 'exec', commercial: true, field_change: 'new_process', level: 'L1', size: [2, 2, 2, 1], stop: 'plan', field_activation: '2027-03-17', release_month: '2027-03', readiness: 0, source: 'gtm_hq', external_key: 'GTMHQ-447', team: [['p2', 'core'], ['p7', 'lead']], created_at: '2026-12-03' },
+const seasons = [
+  { id: 's1', name: 'Season 1', span: 'Jan to Mar 2027', theme: ['Win in enterprise'], outcomes: ['Cut ramp time for new sellers', 'Grow partner-sourced pipeline'] },
+  { id: 's2', name: 'Season 2', span: 'Apr to Jun 2027', theme: ['Expand the base'], outcomes: ['Raise expansion win rate'] },
 ]
 
-function build(): Data {
-  const items: Item[] = []
-  const assignments: Assignment[] = []
-  rows.forEach((r, n) => {
-    const id = `i${n + 1}`
-    const stop = r.stop ?? 'ask'
-    const passed = (r as { gatesAll?: boolean }).gatesAll ? 5 : STOP_GATES[stop]
-    const gates = Object.fromEntries(GATE_ORDER.map((g, k) => [g, k < passed])) as Record<GateKey, boolean>
-    const noSponsor = r.sponsor_level === null
-    items.push({
-      id, key: `EO-${101 + n}`, title: r.title, summary: r.summary ?? '',
-      capability: r.capability ?? 'other', capability2: r.capability2 ?? null, story_arc: r.story_arc ?? STORY_ARCS[0].name,
-      work_type: r.work_type ?? 'launch', level: r.level === undefined ? 'L2' : r.level, source: r.source ?? 'team', external_key: r.external_key ?? null,
-      sponsor_name: noSponsor ? null : r.sponsor_name ?? (r.sponsor_level === 'exec' ? 'R. Alvarez' : 'K. Patel'),
-      sponsor_level: r.sponsor_level ?? null,
-      revenue_number: noSponsor ? null : r.revenue_number ?? 150000 + (n * 37000) % 400000,
-      company_priority: r.company_priority ?? PRIORITIES[n % PRIORITIES.length],
-      commercial: r.commercial ?? false, field_change: r.field_change ?? 'know', size: r.size ?? [1, 1, 1, 1],
-      stop, backlog: r.backlog ?? false, season: r.season ?? 's1', field_activation: r.field_activation ?? null,
-      release_month: r.release_month ?? null, readiness: r.readiness ?? 0, gates, flags: r.flags ?? [], notes: '',
-      created_at: r.created_at ?? '2026-12-01', stop_entered_at: r.stop_entered_at ?? r.live_at ?? '2026-12-07', live_at: r.live_at ?? null,
-    })
-    for (const [pid, role] of r.team ?? []) assignments.push({ item_id: id, person_id: pid, role })
+// A KPI with a weekly history that drifts from baseline toward `now`.
+function kpi(name: string, unit: Kpi['unit'], kind: Kpi['kind'], better: Kpi['better'], baseline: number, now: number, target: number, weeks = 13): Kpi {
+  const history = Array.from({ length: weeks }, (_, w) => {
+    const t = weeks === 1 ? 1 : w / (weeks - 1)
+    const wobble = w > 0 && w < weeks - 1 ? Math.sin(w * 1.7) * Math.abs(now - baseline) * 0.08 : 0
+    return Math.round((baseline + (now - baseline) * t + wobble) * 10) / 10
   })
-  return { people, seasons, items, assignments }
+  return { name, unit, kind, better, baseline, target, history }
 }
 
-export const SEED: Data = build()
+type Row = Partial<Item> & { title: string; story_arc: string; stop: Stop; team?: [string, Role][]; signed?: GateKey[] }
+const rows: Row[] = [
+  { title: 'New-hire bootcamp refresh', story_arc: 'Seller onboarding', stop: 'live', summary: 'New sellers take too long to run a first discovery call on their own. Rebuild week one around live practice.', sponsor_name: 'K. Patel', points: 8, value: 13, urgency: 8, risk: 5, revenue_number: 940000, field_activation: '2026-11-30', kpi: kpi('Time to certification', 'days', 'leading', 'down', 77, 68, 60), team: [['p5', 'lead'], ['p1', 'core'], ['p6', 'consult']], signed: ['sponsor', 'capacity', 'go', 'ready'], live_at: '2026-11-30' },
+  { title: 'Discovery call playbook', story_arc: 'Seller onboarding', stop: 'plan', summary: 'Reps skip pain questions and jump to demo. Give them a five-question discovery flow and talk tracks.', sponsor_name: 'K. Patel', points: 5, value: 13, urgency: 8, risk: 3, revenue_number: 420000, field_activation: '2027-02-08', kpi: kpi('Win rate', '%', 'lagging', 'up', 21, 23, 26), team: [['p3', 'lead'], ['p6', 'core']], signed: ['sponsor', 'capacity'] },
+  { title: 'Manager coaching cadence', story_arc: 'Seller onboarding', stop: 'build', summary: 'First-line managers coach in bursts. Set a weekly cadence with a shared scorecard.', sponsor_name: 'K. Patel', points: 5, value: 8, urgency: 5, risk: 3, revenue_number: 180000, field_activation: '2027-01-25', kpi: kpi('Coaching participation', '%', 'leading', 'up', 38, 57, 75), team: [['p6', 'lead'], ['p3', 'consult']], signed: ['sponsor', 'capacity', 'go'] },
+  { title: 'Pricing objection drills', story_arc: 'Seller onboarding', stop: 'build', summary: 'Discounting starts at the first price push. Short drills on three common pricing objections.', sponsor_name: 'R. Diaz', points: 3, value: 5, urgency: 5, risk: 2, revenue_number: 120000, field_activation: '2027-01-18', kpi: kpi('Average deal size', '$K', 'lagging', 'up', 42, 44, 48), team: [['p6', 'lead']], signed: ['sponsor', 'capacity', 'go'] },
+  { title: 'Product certification v2', story_arc: 'Seller onboarding', stop: 'size', summary: 'The current product cert tests recall, not skill. Replace it with a scenario-based cert.', sponsor_name: 'K. Patel', points: 8, value: 8, urgency: 3, risk: 5, field_activation: null, kpi: null, team: [['p5', 'lead']], signed: ['sponsor'] },
+  { title: 'Partner certification path', story_arc: 'Partner growth', stop: 'size', summary: 'Partners sell without knowing which products they are certified on. Build a three-level path.', sponsor_name: 'L. Chen', points: 8, value: 8, urgency: 5, risk: 5, revenue_number: 610000, field_activation: '2027-03-01', kpi: kpi('Certification rate', '%', 'leading', 'up', 70, 82, 90), team: [['p4', 'lead'], ['p5', 'core']], signed: ['sponsor'] },
+  { title: 'Co-selling play for resellers', story_arc: 'Partner growth', stop: 'build', summary: 'Joint deals stall at handoff. A shared play with roles, timing and a joint call plan.', sponsor_name: 'L. Chen', points: 5, value: 8, urgency: 8, risk: 3, revenue_number: 350000, field_activation: '2027-01-11', kpi: kpi('Win rate', '%', 'lagging', 'up', 18, 19, 23), team: [['p4', 'lead'], ['p2', 'core']], signed: ['sponsor', 'capacity', 'go'] },
+  { title: 'Partner portal launch kit', story_arc: 'Partner growth', stop: 'ask', summary: 'Partners ask where to find current decks. Package a launch kit for the new portal.', sponsor_name: null, points: 3, value: 3, urgency: 3, risk: 2, kpi: null, team: [] },
+  { title: 'Expansion discovery play', story_arc: 'Customer expansion', stop: 'plan', summary: 'Account managers miss upsell signals in renewals. A short play for spotting and raising them.', sponsor_name: 'M. Okafor', points: 5, value: 8, urgency: 5, risk: 3, revenue_number: 430000, field_activation: null, kpi: kpi('Play adoption', '%', 'leading', 'up', 48, 64, 75), team: [['p2', 'lead'], ['p7', 'core']], signed: ['sponsor', 'capacity'] },
+  { title: 'Renewal risk playbook', story_arc: 'Customer expansion', stop: 'live', summary: 'At-risk renewals surface too late. Weekly risk review with a save plan template.', sponsor_name: 'M. Okafor', points: 5, value: 8, urgency: 8, risk: 5, revenue_number: 260000, field_activation: '2026-12-01', kpi: kpi('Quota attainment', '%', 'lagging', 'up', 84, 88, 95), team: [['p7', 'lead'], ['p2', 'consult']], signed: ['sponsor', 'capacity', 'go', 'ready'], live_at: '2026-12-01' },
+  { title: 'Customer story library', story_arc: 'Customer expansion', stop: 'ask', summary: 'Sellers rebuild the same customer stories. One searchable library tagged by industry.', sponsor_name: 'M. Okafor', points: 3, value: 5, urgency: 2, risk: 1, kpi: null, team: [] },
+  { title: 'Safety talk track', story_arc: 'Safety culture', stop: 'closed', summary: 'Reps avoid the safety conversation. A short talk track with proof points and questions.', sponsor_name: 'R. Diaz', points: 3, value: 5, urgency: 3, risk: 3, revenue_number: 120000, field_activation: '2026-10-20', kpi: kpi('Play adoption', '%', 'leading', 'up', 30, 72, 70), team: [['p3', 'lead']], signed: ['sponsor', 'capacity', 'go', 'ready', 'proven'], live_at: '2026-10-20' },
+  { title: 'Integration demo certification', story_arc: 'Integrations', stop: 'build', summary: 'Demos of integrations break live. Certify reps on a scripted demo with a fallback path.', sponsor_name: 'L. Chen', points: 5, value: 5, urgency: 5, risk: 5, revenue_number: 210000, field_activation: '2026-12-10', kpi: kpi('Certification rate', '%', 'leading', 'up', 55, 61, 85), team: [['p1', 'lead'], ['p4', 'consult']], signed: ['sponsor', 'capacity', 'go'], flags: ['Late content'] },
+  { title: 'API partner onboarding guide', story_arc: 'Integrations', stop: 'ask', summary: 'New technology partners take weeks to get going. A guided first-30-days checklist.', sponsor_name: null, points: 3, value: 3, urgency: 2, risk: 2, kpi: null, team: [] },
+  { title: 'Sales cycle teardown', story_arc: 'Customer expansion', stop: 'size', summary: 'Mid-market deals take longer each quarter. Find the stage where they stall and fix the handoff.', sponsor_name: 'K. Patel', points: 5, value: 8, urgency: 8, risk: 3, revenue_number: 300000, kpi: kpi('Sales cycle', 'days', 'lagging', 'down', 74, 72, 62), team: [['p1', 'lead']], signed: ['sponsor', 'capacity'] },
+  { title: 'Onboarding for expansion reps', story_arc: 'Customer expansion', stop: 'ask', season: 's2', summary: 'Expansion reps get the same onboarding as new-logo reps. Build a separate track.', sponsor_name: 'M. Okafor', points: 5, value: 5, urgency: 3, risk: 2, kpi: null, team: [], backlog: true },
+]
+
+const ALL_GATES: GateKey[] = ['sponsor', 'capacity', 'go', 'ready', 'proven']
+const items: Item[] = []
+const assignments: Assignment[] = []
+rows.forEach((r, n) => {
+  const { team = [], signed = [], ...rest } = r
+  const id = `i${n + 1}`
+  items.push({
+    id, key: `EN-${101 + n}`, summary: '', season: 's1', backlog: false, sponsor_name: null, revenue_number: null,
+    field_activation: null, points: 3, value: 3, urgency: 3, risk: 3, rank: n, kpi: null, flags: [], notes: '',
+    created_at: '2026-11-02', stop_entered_at: `2026-12-${String(1 + ((n * 5) % 13)).padStart(2, '0')}`, live_at: null,
+    ...rest,
+    gates: Object.fromEntries(ALL_GATES.map(g => [g, signed.includes(g)])) as Record<GateKey, boolean>,
+  })
+  for (const [person_id, role] of team) assignments.push({ item_id: id, person_id, role })
+})
+
+export const SEED: Data = { people, seasons, items, assignments }

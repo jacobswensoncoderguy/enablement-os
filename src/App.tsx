@@ -1,60 +1,75 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AppCtx, type Ctx } from './ctx'
-import { ItemDrawer, NewAskDrawer, SyncDrawer } from './drawers'
+import { BarChart3, FileText, Gauge, Home as HomeIcon, Kanban, RotateCcw, Users } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ARCS } from './model'
+import { Board } from './pages/Board'
+import { Home } from './pages/Home'
+import { Impact } from './pages/Impact'
+import { Initiative } from './pages/Initiative'
+import { Initiatives } from './pages/Initiatives'
+import { Team } from './pages/Team'
+import { AppProvider, useApp, useRoute } from './state'
 import { store, supabase } from './store'
-import type { Assignment, Data, Item, Person } from './types'
-import { Backlog, Board, Capacity, Home, Intake, MyWork, Readout, Releases, Roadmap, StoryArcs } from './views'
+import type { Data } from './types'
+import { Btn, cx, inputCls, Toasts } from './ui'
 
-const TABS: [string, string][] = [['home', 'Home'], ['mywork', 'My work'], ['journey', 'Journey'], ['releases', 'Releases'], ['team', 'Team'], ['readout', 'Readout']]
-const SUBS: Record<string, [string, string][]> = {
-  journey: [['board', 'Board'], ['intake', 'Intake'], ['backlog', 'Backlog']],
-  releases: [['monthly', 'Monthly releases'], ['roadmap', 'Roadmap']],
-  team: [['arcs', 'Story arcs'], ['capacity', 'Capacity']],
+const NAV = [
+  { href: '#/', key: '', label: 'Home', icon: HomeIcon },
+  { href: '#/board', key: 'board', label: 'Board', icon: Kanban },
+  { href: '#/initiatives', key: 'initiatives', label: 'Initiatives', icon: FileText },
+  { href: '#/impact', key: 'impact', label: 'Impact', icon: Gauge },
+  { href: '#/team', key: 'team', label: 'Team', icon: Users },
+]
+
+function Sidebar({ tab }: { tab: string }) {
+  const { data, season, me, setMe } = useApp()
+  const s = data.seasons.find(x => x.id === season)
+  const active = tab === 'i' ? 'initiatives' : tab
+  return <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-line bg-white px-3 py-4">
+    <a href="#/" className="mb-6 flex items-center gap-2 px-2"><span className="grid size-7 place-items-center rounded-lg bg-accent text-white"><BarChart3 size={16} /></span><span className="text-[15px] font-bold tracking-tight">Enablement OS</span></a>
+    <nav className="space-y-0.5">{NAV.map(n => <a key={n.key} href={n.href} className={cx('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold', active === n.key ? 'bg-accent-soft text-accent' : 'text-gray-600 hover:bg-cell')}><n.icon size={16} />{n.label}</a>)}</nav>
+    <div className="mt-7 px-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Story arcs</div>
+    <ul className="mt-2 space-y-0.5">{ARCS.map(a => <li key={a.name} className="flex items-center gap-2.5 px-2.5 py-1.5 text-[13px] text-gray-600"><span className="size-2 rounded-full" style={{ background: a.color }} />{a.name}</li>)}</ul>
+    <div className="flex-1" />
+    {s && <div className="mb-3 rounded-lg bg-canvas p-3"><div className="text-[13px] font-bold">{s.name}</div><div className="text-xs text-muted">{s.span}</div></div>}
+    <label className="px-1 text-[11px] font-semibold text-muted">Viewing as
+      <select value={me} onChange={e => setMe(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white px-2 py-1.5 text-[13px] font-medium text-ink">{data.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <div className="mt-2 px-1 text-[11px] text-muted">{store.mode === 'supabase' ? 'Live data' : 'Sample data in this browser'}
+      {store.mode === 'local' && <button className="ml-1 inline-flex items-center gap-0.5 font-semibold text-accent" onClick={async () => { await store.reset(); location.reload() }}><RotateCcw size={11} />Reset</button>}</div>
+  </aside>
 }
 
-function useRoute(): [string, string] {
-  const read = () => {
-    const [, tab = 'home', sub = ''] = location.hash.split('/')
-    const t = TABS.some(x => x[0] === tab) ? tab : 'home'
-    return [t, sub || (SUBS[t]?.[0][0] ?? '')] as [string, string]
-  }
-  const [r, setR] = useState(read)
-  useEffect(() => {
-    const on = () => { setR(read()); window.scrollTo(0, 0) }
-    window.addEventListener('hashchange', on)
-    return () => window.removeEventListener('hashchange', on)
-  }, [])
-  return r
+function Shell() {
+  const [tab, id] = useRoute()
+  const page = tab === 'board' ? <Board /> : tab === 'initiatives' ? <Initiatives /> : tab === 'i' && id ? <Initiative id={id} /> : tab === 'impact' ? <Impact /> : tab === 'team' ? <Team /> : <Home />
+  return <div className="flex min-h-screen bg-canvas text-ink">
+    <Sidebar tab={tab ?? ''} />
+    <main className="min-w-0 flex-1 px-7 py-6">{page}</main>
+    <Toasts />
+  </div>
 }
 
 function Login() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState<string | null>(null)
-  return (
-    <div className="panel login">
-      <div className="logo" style={{ color: 'var(--text)' }}><span className="mark" style={{ color: '#fff' }}>EO</span>Enablement OS</div>
-      {sent ? <div className="small">{sent}</div> : (
-        <form onSubmit={async e => { e.preventDefault(); const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); setSent(error ? error.message : 'Check your email for a sign-in link.') }} style={{ display: 'grid', gap: 12 }}>
-          <label className="field"><span className="label">Work email</span><input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>
-          <button className="btn primary">Email me a sign-in link</button>
-        </form>
-      )}
+  return <div className="grid min-h-screen place-items-center bg-canvas">
+    <div className="w-[380px] rounded-2xl border border-line bg-white p-7">
+      <div className="mb-5 flex items-center gap-2"><span className="grid size-7 place-items-center rounded-lg bg-accent text-white"><BarChart3 size={16} /></span><span className="text-[15px] font-bold">Enablement OS</span></div>
+      {sent ? <p className="text-sm">{sent}</p> : <form className="space-y-3" onSubmit={async e => {
+        e.preventDefault()
+        const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } })
+        setSent(error ? error.message : 'Check your email for a sign-in link.')
+      }}>
+        <label className="block text-xs font-semibold text-gray-700">Work email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" className={cx(inputCls, 'mt-1')} /></label>
+        <Btn kind="primary" className="w-full py-2">Email me a sign-in link</Btn>
+      </form>}
     </div>
-  )
+  </div>
 }
 
 export default function App() {
-  const [tab, sub] = useRoute()
+  const [authed, setAuthed] = useState(!supabase)
   const [data, setData] = useState<Data | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [authed, setAuthed] = useState(!supabase)
-  const [seasonId, setSeasonId] = useState('s1')
-  const [itemId, setItemId] = useState<string | null>(null)
-  const [drawer, setDrawer] = useState<'new' | 'sync' | null>(null)
-  const [toastMsg, setToast] = useState<string | null>(null)
-  const [q, setQ] = useState('')
-  const [armReset, setArmReset] = useState(false)
-
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data: s }) => setAuthed(!!s.session))
@@ -64,78 +79,8 @@ export default function App() {
   const reload = useCallback(() => store.load().then(d => { setData(d); setErr(null) }, e => setErr(String(e.message ?? e))), [])
   useEffect(() => { if (authed) reload() }, [authed, reload])
 
-  const toast = useCallback((m: string) => { setToast(m); window.setTimeout(() => setToast(t => (t === m ? null : t)), 2600) }, [])
-  const guard = useCallback(async (fn: () => Promise<void>, msg?: string) => {
-    try { await fn(); await reload(); if (msg) toast(msg) } catch (e) { toast(`Not saved: ${(e as Error).message}`) }
-  }, [reload, toast])
-
-  const ctx: Ctx | null = useMemo(() => {
-    if (!data) return null
-    const season = data.seasons.find(s => s.id === seasonId) ?? data.seasons[0]
-    return {
-      data, season,
-      seasonItems: data.items.filter(i => i.season === season.id && !i.backlog),
-      openItem: (id: string) => { setDrawer(null); setItemId(id) },
-      newAsk: () => { setItemId(null); setDrawer('new') },
-      saveItem: (item: Item, msg?: string) => guard(() => store.saveItem(item), msg),
-      setTeam: (id: string, team: Assignment[]) => guard(() => store.setTeam(id, team), 'Team saved'),
-      savePerson: (p: Person) => guard(() => store.savePerson(p), 'Saved'),
-      toast,
-    }
-  }, [data, seasonId, guard, toast])
-
   if (!authed) return <Login />
-  if (err) return <div className="panel login"><b>Couldn't load data</b><span className="small">{err}</span><button className="btn" onClick={reload}>Try again</button></div>
-  if (!ctx) return <div className="panel login small">Loading…</div>
-
-  const hits = q.trim().length > 1 ? ctx.data.items.filter(i => {
-    const s = q.toLowerCase()
-    const people = ctx.data.assignments.filter(a => a.item_id === i.id).map(a => ctx.data.people.find(p => p.id === a.person_id)?.name ?? '')
-    return [i.title, i.key, i.external_key ?? '', i.sponsor_name ?? '', ...people].some(v => v.toLowerCase().includes(s))
-  }).slice(0, 8) : []
-
-  const view = (() => {
-    if (tab === 'mywork') return <MyWork />
-    if (tab === 'journey') return sub === 'intake' ? <Intake /> : sub === 'backlog' ? <Backlog /> : <Board />
-    if (tab === 'releases') return sub === 'roadmap' ? <Roadmap /> : <Releases />
-    if (tab === 'team') return sub === 'capacity' ? <Capacity /> : <StoryArcs />
-    if (tab === 'readout') return <Readout />
-    return <Home />
-  })()
-
-  return (
-    <AppCtx.Provider value={ctx}>
-      <header className="topbar">
-        <a href="#/home" className="logo" style={{ color: '#fff', textDecoration: 'none' }}><span className="mark">EO</span><span className="name">Enablement OS</span></a>
-        <select className="season-select" value={ctx.season.id} onChange={e => setSeasonId(e.target.value)} aria-label="Season">
-          {ctx.data.seasons.map(s => <option key={s.id} value={s.id}>{s.name} · {s.span}</option>)}
-        </select>
-        <div className="search">
-          <input type="search" placeholder="Search items, people, GTM keys" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
-          {hits.length > 0 && (
-            <div className="search-results">
-              {hits.map(i => <button key={i.id} onClick={() => { setQ(''); ctx.openItem(i.id) }}><span className="key">{i.key}</span><span className="ellipsis">{i.title}</span></button>)}
-            </div>
-          )}
-        </div>
-        <button className="sync" onClick={() => setDrawer('sync')}>{store.mode === 'supabase' ? 'Live data' : 'Sample data'} · GTM HQ sync off</button>
-        <button className="btn primary" onClick={ctx.newAsk}>+ New ask</button>
-      </header>
-      <nav className="tabs">{TABS.map(([k, l]) => <a key={k} href={`#/${k}`} className={tab === k ? 'on' : ''}>{l}</a>)}</nav>
-      {SUBS[tab] && (
-        <nav className="subnav"><h2>{TABS.find(t => t[0] === tab)?.[1]}</h2>{SUBS[tab].map(([k, l]) => <a key={k} href={`#/${tab}/${k}`} className={`seg ${sub === k ? 'on' : ''}`}>{l}</a>)}</nav>
-      )}
-      {view}
-      <nav className="bottombar">{TABS.map(([k, l]) => <a key={k} href={`#/${k}`} className={tab === k ? 'on' : ''}><i />{l}</a>)}</nav>
-      {itemId && <ItemDrawer key={itemId} id={itemId} onClose={() => setItemId(null)} />}
-      {drawer === 'new' && <NewAskDrawer onClose={() => setDrawer(null)} onCreated={id => { setDrawer(null); setItemId(id) }} />}
-      {drawer === 'sync' && <SyncDrawer mode={store.mode} onClose={() => setDrawer(null)} />}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
-      {store.mode === 'local' && tab === 'home' && (
-        <div style={{ textAlign: 'center', padding: '0 0 calc(96px + env(safe-area-inset-bottom,0px))' }}>
-          <button className="btn ghost sm" onClick={() => { if (!armReset) { setArmReset(true); return } setArmReset(false); guard(() => store.reset(), 'Sample data reset') }}>{armReset ? 'Tap again to reset sample data' : 'Reset sample data'}</button>
-        </div>
-      )}
-    </AppCtx.Provider>
-  )
+  if (err) return <div className="grid min-h-screen place-items-center"><div className="text-center"><p className="font-semibold">Couldn't load data</p><p className="text-sm text-muted">{err}</p><Btn className="mt-3" onClick={reload}>Try again</Btn></div></div>
+  if (!data) return <div className="grid min-h-screen place-items-center text-sm text-muted">Loading</div>
+  return <AppProvider initial={data}><Shell /></AppProvider>
 }
