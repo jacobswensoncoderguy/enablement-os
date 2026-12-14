@@ -30,7 +30,7 @@ export function Initiatives() {
   }, [data.items, sort, arc, stop])
 
   return <div>
-    <PageHead title="Initiatives" sub="Ranked by priority score: value, urgency and risk cut, divided by effort.">
+    <PageHead title="Initiatives" sub="Priority score is value, urgency and risk cut, divided by effort.">
       <Select value={stop} onChange={setStop} options={[['open', 'Open'], ['all', 'All stops'], ...STOPS.map(s => [s, STOP_LABEL[s]] as [string, string])]} />
       <Select value={arc} onChange={setArc} options={[['all', 'All story arcs'], ...ARCS.map(a => [a.name, a.name] as [string, string])]} />
       <Select value={sort} onChange={v => setSort(v as Sort)} options={[['priority', 'Sort: priority'], ['progress', 'Sort: progress'], ['stop', 'Sort: stop'], ['launch', 'Sort: launch date']]} />
@@ -39,7 +39,7 @@ export function Initiatives() {
     <div className="overflow-hidden rounded-xl border border-line bg-white">
       <table className="w-full text-[13px]">
         <thead><tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-wide text-muted">
-          <th className="py-2.5 pl-4">#</th><th>Initiative</th><th>Stop</th><th>Owner</th><th className="text-right">Priority</th><th className="pl-6">KPI</th><th className="w-40">Progress to target</th><th className="pr-4">Launch</th></tr></thead>
+          <th className="py-2.5 pl-4">#</th><th>Initiative</th><th>Stop</th><th>Owner</th><th className="text-right">Priority</th><th className="pl-6">KPI</th><th className="w-40">Progress to target</th><th className="pl-4 pr-4">Launch</th></tr></thead>
         <tbody>
           {rows.map((i, n) => {
             const lead = data.people.find(p => p.id === leadOf(i.id, data.assignments)), pr = progress(i.kpi)
@@ -51,7 +51,7 @@ export function Initiatives() {
               <td className="text-right text-[15px] font-bold">{wsjf(i)}</td>
               <td className="pl-6">{i.kpi ? <><div className="font-medium">{i.kpi.name}</div><div className="text-[11px] text-muted">{fmt(kpiNow(i.kpi), i.kpi.unit)} of {fmt(i.kpi.target, i.kpi.unit)}</div></> : <span className="text-muted">None yet</span>}</td>
               <td>{pr === null ? <span className="text-muted">n/a</span> : <div className="flex items-center gap-2"><Bar pct={pr} className="flex-1" color={pr >= 0.66 ? '#16A34A' : '#5B5BD6'} /><span className="w-9 text-right font-semibold">{Math.round(pr * 100)}%</span></div>}</td>
-              <td className="pr-4 text-muted">{i.field_activation ? new Date(i.field_activation + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Not set'}</td>
+              <td className="whitespace-nowrap pl-4 pr-4 text-muted">{i.field_activation ? new Date(i.field_activation + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Not set'}</td>
             </tr>
           })}
         </tbody>
