@@ -15,6 +15,12 @@ export const SIGN_OFF: Record<GateKey, string> = {
   go: 'Sponsor said go', ready: 'Field readiness signed off', proven: 'Result reviewed with sponsor',
 }
 
+// The same checks worded as the decision still owed, for the Needs a decision strip.
+const SIGN_OFF_ASK: Record<GateKey, string> = {
+  sponsor: 'needs a sponsor to back it', capacity: 'needs the team lead to approve effort',
+  go: 'needs the sponsor\'s go', ready: 'needs field readiness sign-off', proven: 'needs the result reviewed with the sponsor',
+}
+
 export const ARCS: { name: string; color: string; soft: string; text: string }[] = [
   { name: 'Seller onboarding', color: '#7C3AED', soft: '#F3EEFF', text: '#5B21B6' },
   { name: 'Partner growth', color: '#0D9488', soft: '#E6F6F4', text: '#115E59' },
@@ -136,7 +142,7 @@ export function needs(d: Data, season: string, now = new Date()): Need[] {
     const g = nextGate(it)
     if (g) {
       const open = gateChecks(g, it, d).filter(c => !c.done)
-      if (open.length === 1 && open[0].signOff) out.push({ kind: 'signoff', itemId: it.id, text: `${it.title}: ${SIGN_OFF[g].toLowerCase()}` })
+      if (open.length === 1 && open[0].signOff) out.push({ kind: 'signoff', itemId: it.id, text: `${it.title} ${SIGN_OFF_ASK[g]}` })
     }
     if (it.field_activation && ['plan', 'build'].includes(it.stop) && new Date(it.field_activation + 'T00:00:00') < now)
       out.push({ kind: 'late', itemId: it.id, text: `${it.title}: launch date passed` })
