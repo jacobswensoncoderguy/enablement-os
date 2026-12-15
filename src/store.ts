@@ -1,7 +1,7 @@
 // Data layer. Supabase when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, otherwise browser storage with sample data.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SEED } from './seed'
-import type { Assignment, Data, Item, Person } from './types'
+import type { Ask, Assignment, Data, Item, Person } from './types'
 
 export interface Store {
   mode: 'supabase' | 'local'
@@ -9,10 +9,11 @@ export interface Store {
   saveItem(item: Item): Promise<void>
   setTeam(itemId: string, team: Assignment[]): Promise<void>
   savePerson(p: Person): Promise<void>
+  saveAsk(a: Ask): Promise<void>
   reset(): Promise<void>
 }
 
-const KEY = 'eos-data-v4'
+const KEY = 'eos-data-v5'
 // JSON clone: structuredClone needs Safari 15.4+
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -46,6 +47,11 @@ function localStore(): Store {
       d.people = d.people.map(x => (x.id === p.id ? p : x))
       write(d)
     },
+    async saveAsk(a) {
+      const d = get()
+      d.asks = d.asks.some(x => x.id === a.id) ? d.asks.map(x => (x.id === a.id ? a : x)) : [...d.asks, a]
+      write(d)
+    },
     async reset() { cache = clone(SEED); write(cache) },
   }
 }
@@ -58,13 +64,14 @@ function supaStore(sb: SupabaseClient): Store {
   return {
     mode: 'supabase',
     async load() {
-      const [people, seasons, items, assignments] = await Promise.all([
+      const [people, seasons, items, assignments, asks] = await Promise.all([
         sb.from('people').select('*').order('name'),
         sb.from('seasons').select('*').order('id'),
         sb.from('items').select('id,key,title,summary,story_arc,stop,season,backlog,sponsor_name,revenue_number,field_activation,points,value,urgency,risk,rank,kpi,gates,flags,notes,created_at,stop_entered_at,live_at,sponsor_go,requested_by,ready_checks').order('rank'),
         sb.from('assignments').select('*'),
+        sb.from('asks').select('*').order('created_at'),
       ])
-      return { people: must(people), seasons: must(seasons), items: must(items), assignments: must(assignments) } as Data
+      return { people: must(people), seasons: must(seasons), items: must(items), assignments: must(assignments), asks: must(asks) } as Data
     },
     async saveItem(item) { must(await sb.from('items').upsert(item)) },
     async setTeam(itemId, team) {
@@ -72,6 +79,7 @@ function supaStore(sb: SupabaseClient): Store {
       if (team.length) must(await sb.from('assignments').insert(team))
     },
     async savePerson(p) { must(await sb.from('people').upsert(p)) },
+    async saveAsk(a) { must(await sb.from('asks').upsert(a)) },
     async reset() { throw new Error('Reset is only for sample data in this browser.') },
   }
 }

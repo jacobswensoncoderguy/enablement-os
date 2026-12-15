@@ -17,5 +17,5 @@ const rows = (table: string, list: object[]) => {
 }
 writeFileSync(new URL('../supabase/seed.sql', import.meta.url),
   '-- Sample data only: fictional people and items.\n' +
-  rows('people', SEED.people) + rows('seasons', SEED.seasons) + rows('items', SEED.items) + rows('assignments', SEED.assignments))
+  rows('people', SEED.people) + rows('seasons', SEED.seasons) + rows('items', SEED.items) + rows('assignments', SEED.assignments) + rows('asks', SEED.asks))
 console.log('wrote supabase/seed.sql')

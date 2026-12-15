@@ -20,10 +20,12 @@ function Edit({ value, onSave, area, ...p }: { value: string; onSave(v: string):
 
 export function Initiative({ id }: { id: string }) {
   const app = useApp()
-  const { data, me, save, moveTo, signOff, setLead, setTeam, toast } = app
+  const { data, me, save, moveTo, signOff, setLead, setTeam, toast, ask } = app
   const it = data.items.find(i => i.id === id)
   const [reading, setReading] = useState('')
   const [addWho, setAddWho] = useState('')
+  const [proofFor, setProofFor] = useState<ReadyKey | null>(null)
+  const [proof, setProof] = useState('')
   if (!it) return <div className="py-20 text-center text-muted">That initiative isn't here. <a className="text-accent" href="#/initiatives">See all initiatives</a></div>
 
   const up = (patch: Partial<Item>) => save({ ...it, ...patch })
@@ -40,10 +42,12 @@ export function Initiative({ id }: { id: string }) {
   const pr = progress(k)
 
   const signedLine = (gk: GateKey) => { const r = it.gates[gk]; return r ? ` · ${fullName(data, r.by).split(' ')[0]}, ${day(r.at)}` : '' }
-  const mark = (key: ReadyKey, on: boolean) => {
+  const mark = (key: ReadyKey, on: boolean, proof?: string) => {
     if (on && !canMark(key, it, data, me)) { toast(`${fullName(data, me).split(' ')[0]} owns ${it.title}, so someone else reviews the content.`, 'warn'); return }
-    save(markReady(it, key, on ? me : null))
+    save(markReady(it, key, on ? me : null, proof))
+    setProofFor(null); setProof('')
   }
+  const asked = g ? data.asks.find(a => a.item_id === it.id && a.to_id === approver && a.kind === 'signoff' && !a.done_at) : undefined
   const goFix = (fix?: string) => document.getElementById(`sec-${fix}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
   return <div>
@@ -106,16 +110,20 @@ export function Initiative({ id }: { id: string }) {
               <span className={cx('grid size-5 place-items-center rounded-full', c.done ? 'bg-good text-white' : 'border-2 border-gray-300')}>{c.done && <Check size={12} strokeWidth={3} />}</span>
               <span className={cx('flex-1 text-[13px]', c.done ? 'text-muted' : 'font-medium')}>{c.label}{c.label === 'Sponsor said go' && it.sponsor_go ? `: ${it.sponsor_go}` : ''}
                 {c.record && <span className="font-normal">{` · ${fullName(data, c.record.by).split(' ')[0]}, ${day(c.record.at)}`}</span>}
+                {c.record?.proof && <> · {/^https?:\/\//.test(c.record.proof) ? <a className="font-normal text-accent hover:underline" href={c.record.proof} target="_blank" rel="noreferrer">proof</a> : <span className="font-normal">{c.record.proof}</span>}</>}
+                {c.mark && proofFor === c.mark && <form className="mt-2 flex gap-2" onSubmit={e => { e.preventDefault(); mark(c.mark!, true, proof) }}>
+                  <input autoFocus className={inputCls + ' flex-1'} placeholder="Link to the proof: doc, file or recording (optional)" value={proof} onChange={e => setProof(e.target.value)} />
+                  <Btn kind="primary" type="submit">Mark done</Btn><Btn kind="ghost" type="button" onClick={() => { setProofFor(null); setProof('') }}>Cancel</Btn></form>}
                 {c.mark === 'content' && !c.done && c.record && <span className="block text-xs font-normal text-gold">The owner marked this. Someone else needs to review it.</span>}
                 {c.label === 'Team has room this season' && <span className="block text-xs font-normal text-muted">{loadIf(it, data).map(x => `${x.person.name.split(' ')[0]} ${x.after} of ${x.person.capacity}`).join(' · ') || 'Name an owner first'}</span>}</span>
-              {c.mark ? <Btn kind="ghost" onClick={() => mark(c.mark!, !c.done)}>{c.done ? 'Undo' : 'Mark done'}</Btn>
+              {c.mark ? (c.done ? <Btn kind="ghost" onClick={() => mark(c.mark!, false)}>Undo</Btn> : proofFor !== c.mark && <Btn kind="ghost" onClick={() => { if (canMark(c.mark!, it, data, me)) { setProofFor(c.mark!); setProof('') } else mark(c.mark!, true) }}>Mark done</Btn>)
                 : !c.done && <Btn kind="ghost" onClick={() => goFix(c.fix)}>Fix</Btn>}
             </li>)}
           </ul>
           <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
             {iSign ? <><Btn kind="primary" disabled={open.length > 0} onClick={() => signOff(it, g)}><Check size={14} />Sign {GATE_LABEL[g]} and move to {STOP_LABEL[next]}</Btn>
               {open.length > 0 && <span className="text-xs text-muted">Finish the checks above first.</span>}</>
-              : <><Btn onClick={async () => { const t = `Hi ${fullName(data, approver).split(' ')[0]}, ${it.title} is ready for your ${GATE_LABEL[g]} sign-off.`; try { await navigator.clipboard.writeText(t); toast('Ask copied. Paste it into Slack or email.') } catch { toast(t) } }}>Ask {fullName(data, approver).split(' ')[0]} to sign off</Btn>
+              : <><Btn disabled={!!asked} onClick={() => { ask(it.id, approver, 'signoff', `${it.title} is ready for your ${GATE_LABEL[g]} sign-off.`); toast(`Asked ${fullName(data, approver).split(' ')[0]}. It shows on their Home.`) }}>{asked ? `Asked ${day(asked.created_at)}` : `Ask ${fullName(data, approver).split(' ')[0]} to sign off`}</Btn>
                 <span className="text-xs text-muted">Only {fullName(data, approver)} can sign this gate.</span></>}
           </div>
         </Panel>}

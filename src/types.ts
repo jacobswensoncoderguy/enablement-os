@@ -4,7 +4,7 @@ export type GateKey = 'take' | 'commit' | 'ready' | 'proven'
 export type ReadyKey = 'content' | 'guide' | 'briefed'
 
 // Who passed a gate and when. One named approver per gate.
-export interface SignOff { by: string; at: string; note?: string }
+export interface SignOff { by: string; at: string; note?: string; proof?: string } // proof: link to the evidence (doc, file, recording)
 export type Role = 'lead' | 'core' | 'consult'
 
 // The one number an initiative is meant to move. The last history value is "now".
@@ -69,9 +69,24 @@ export interface Assignment {
   role: Role
 }
 
+// An in-app request from one person to another. It shows on the recipient's Home until they mark it done.
+// to_id is a person id, or a sponsor's name for sponsors who have no seat.
+export type AskKind = 'nudge' | 'signoff' | 'not_yet'
+export interface Ask {
+  id: string
+  item_id: string
+  from_id: string
+  to_id: string
+  kind: AskKind
+  text: string
+  created_at: string
+  done_at: string | null
+}
+
 export interface Data {
   people: Person[]
   seasons: Season[]
   items: Item[]
   assignments: Assignment[]
+  asks: Ask[]
 }

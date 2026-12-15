@@ -25,9 +25,24 @@ describe('app pages render on sample data', () => {
     expect(sign().disabled).toBe(true)
     const briefed = screen.getByText('Managers briefed').closest('li')!
     await act(async () => { fireEvent.click(within(briefed).getByRole('button', { name: 'Mark done' })) })
+    fireEvent.change(within(briefed).getByPlaceholderText(/Link to the proof/), { target: { value: 'https://example.com/briefing' } })
+    await act(async () => { fireEvent.click(within(briefed).getByRole('button', { name: 'Mark done' })) })
     expect(await screen.findByText('Ready to sign')).toBeTruthy()
+    expect(within(briefed).getByRole('link', { name: 'proof' }).getAttribute('href')).toBe('https://example.com/briefing')
     expect(sign().disabled).toBe(false)
     await at('#/impact'); expect(await screen.findByText(/2 of 2 early signs are past halfway to goal/)).toBeTruthy()
     await at('#/team'); expect(await screen.findByText(/Fullest first/)).toBeTruthy()
+    // In-app asks: a nudge sticks, and Not yet asks for a reason before it is sent.
+    await at('#/'); const nudges = await screen.findAllByRole('button', { name: 'Nudge' }); const before = nudges.length
+    await act(async () => { fireEvent.click(nudges[0]) })
+    expect(screen.getAllByText(/^Nudged/).length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('button', { name: 'Nudge' }).length).toBe(before - 1)
+    const notYet = screen.getAllByRole('button', { name: 'Not yet' })
+    {
+      await act(async () => { fireEvent.click(notYet[0]) })
+      fireEvent.change(screen.getByPlaceholderText("What's missing?"), { target: { value: 'Need the sponsor go in writing' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })) })
+      expect(await screen.findByText(/sees why on their Home/)).toBeTruthy()
+    }
   })
 })

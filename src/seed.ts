@@ -1,5 +1,5 @@
 // Sample data only. Every person, initiative, sponsor and number here is made up.
-import type { Assignment, Data, GateKey, Item, Kpi, Person, ReadyKey, Role, SignOff, Stop } from './types'
+import type { Ask, Assignment, Data, GateKey, Item, Kpi, Person, ReadyKey, Role, SignOff, Stop } from './types'
 
 const people: Person[] = [
   { id: 'p1', name: 'Morgan Lee', title: 'Enablement lead', capacity: 21, on_leave: false },
@@ -79,4 +79,10 @@ rows.forEach((r, n) => {
   for (const [person_id, role] of team) assignments.push({ item_id: id, person_id, role })
 })
 
-export const SEED: Data = { people, seasons, items, assignments }
+// Two open requests so each side of the flow has something to show.
+const asks: Ask[] = [
+  { id: 'a1', item_id: 'i7', from_id: 'p4', to_id: 'p1', kind: 'signoff', text: 'Co-selling play for resellers is ready for your Ready sign-off.', created_at: '2026-12-14', done_at: null },
+  { id: 'a2', item_id: 'i3', from_id: 'p1', to_id: 'p6', kind: 'nudge', text: 'Can you brief the managers before Jan 18?', created_at: '2026-12-14', done_at: null },
+]
+
+export const SEED: Data = { people, seasons, items, assignments, asks }

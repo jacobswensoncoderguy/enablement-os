@@ -53,3 +53,7 @@ insert into public.assignments (item_id, person_id, role) values
   ('i13', 'p4', 'consult'),
   ('i15', 'p2', 'lead')
 on conflict do nothing;
+insert into public.asks (id, item_id, from_id, to_id, kind, text, created_at, done_at) values
+  ('a1', 'i7', 'p4', 'p1', 'signoff', 'Co-selling play for resellers is ready for your Ready sign-off.', '2026-12-14', null),
+  ('a2', 'i3', 'p1', 'p6', 'nudge', 'Can you brief the managers before Jan 18?', '2026-12-14', null)
+on conflict do nothing;

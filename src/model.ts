@@ -106,9 +106,9 @@ export const READY_LABEL: Record<ReadyKey, string> = {
 export function canMark(key: ReadyKey, it: Item, d: Data, me: string): boolean {
   return key !== 'content' || leadOf(it.id, d.assignments) !== me
 }
-export function markReady(it: Item, key: ReadyKey, by: string | null): Item {
+export function markReady(it: Item, key: ReadyKey, by: string | null, proof?: string): Item {
   const rc = { ...(it.ready_checks ?? {}) }
-  if (by) rc[key] = { by, at: today() }
+  if (by) rc[key] = { by, at: today(), ...(proof?.trim() ? { proof: proof.trim() } : {}) }
   else delete rc[key]
   return { ...it, ready_checks: rc }
 }
