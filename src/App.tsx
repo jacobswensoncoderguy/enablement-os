@@ -15,7 +15,7 @@ import { Avatar, Btn, cx, inputCls, Toasts } from './ui'
 const Mark = () => <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent text-[13px] font-bold text-white">E</span>
 
 function Sidebar({ tab }: { tab: string }) {
-  const { data, season, me, setMe, q, setQ } = useApp()
+  const { data, season, setSeason, me, setMe, q, setQ } = useApp()
   const s = data.seasons.find(x => x.id === season)
   const items = data.items.filter(i => i.season === season && !i.backlog)
   const active = tab === 'i' ? 'initiatives' : tab
@@ -47,11 +47,13 @@ function Sidebar({ tab }: { tab: string }) {
     <ul className="mt-1.5 space-y-0.5">{ARCS.map(a => <li key={a.name}><a href="#/board" className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-2 hover:bg-canvas">
       <span className="size-2 rounded-full" style={{ background: a.color }} /><span className="flex-1">{a.name}</span><span className="text-[11px] text-faint">{items.filter(i => i.story_arc === a.name).length}</span></a></li>)}</ul>
     <div className="flex-1" />
-    {s && <a href="#/impact" className="block rounded-xl border border-line bg-canvas p-3">
-      <div className="text-[13px] font-semibold">{s.name}</div>
+    {s && <div className="rounded-xl border border-line bg-canvas p-3">
+      <label className="relative flex items-center gap-1 text-[13px] font-semibold">{s.name}<ChevronDown size={13} className="text-muted" />
+        <select aria-label="Season" value={season} onChange={e => setSeason(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
+          {data.seasons.map(x => <option key={x.id} value={x.id}>{x.name} · {x.span}</option>)}</select></label>
       <div className="mt-0.5 text-[11px] text-muted">{s.span}</div>
-      <div className="mt-1 text-[11px] text-ink-2">{nLaunched} activated · {nBuild} in Plan &amp; Build</div>
-    </a>}
+      <a href="#/impact" className="mt-1 block text-[11px] text-ink-2 hover:text-accent">{nLaunched} activated · {nBuild} in Plan &amp; Build</a>
+    </div>}
     <label className="relative mt-3 flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-canvas">
       <Avatar person={meP} size={28} />
       <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{meP?.name ?? 'Pick a person'}</span><span className="block truncate text-[11px] text-muted">{meP?.title ?? ''}</span></span>

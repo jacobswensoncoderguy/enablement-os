@@ -9,6 +9,7 @@ interface Toast { id: number; text: string; tone: 'ok' | 'warn'; action?: { labe
 interface Ctx {
   data: Data
   season: string
+  setSeason: (id: string) => void
   me: string
   setMe(id: string): void
   save(item: Item): void
@@ -34,7 +35,7 @@ export function AppProvider({ initial, children }: { initial: Data; children: Re
   const [me, setMeState] = useState(() => localStorage.getItem('eos-me') ?? leaderId(initial))
   const [toasts, setToasts] = useState<Toast[]>([])
   const [q, setQ] = useState('')
-  const season = initial.seasons[0]?.id ?? 's1'
+  const [season, setSeason] = useState(initial.seasons[0]?.id ?? 's1')
 
   const dismiss = useCallback((id: number) => setToasts(t => t.filter(x => x.id !== id)), [])
   const toast = useCallback((text: string, tone: Toast['tone'] = 'ok', action?: Toast['action']) => {
@@ -114,8 +115,8 @@ export function AppProvider({ initial, children }: { initial: Data; children: Re
 
   const setMe = useCallback((id: string) => { setMeState(id); try { localStorage.setItem('eos-me', id) } catch { /* ignore */ } }, [])
 
-  const value = useMemo(() => ({ data, season, me, setMe, save, moveTo, signOff, setLead, setTeam, add, ask, closeAsk, toast, toasts, dismiss, q, setQ }),
-    [data, season, me, setMe, save, moveTo, signOff, setLead, setTeam, add, ask, closeAsk, toast, toasts, dismiss, q])
+  const value = useMemo(() => ({ data, season, setSeason, me, setMe, save, moveTo, signOff, setLead, setTeam, add, ask, closeAsk, toast, toasts, dismiss, q, setQ }),
+    [data, season, setSeason, me, setMe, save, moveTo, signOff, setLead, setTeam, add, ask, closeAsk, toast, toasts, dismiss, q])
   return <C.Provider value={value}>{children}</C.Provider>
 }
 

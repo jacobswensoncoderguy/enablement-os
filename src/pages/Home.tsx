@@ -72,7 +72,7 @@ export function Home() {
   const notYetOn = (it: Item) => data.asks.find(a => a.item_id === it.id && a.kind === 'not_yet' && !a.done_at)
   const askLabel = (a: Ask) => a.kind === 'not_yet' ? `${firstName(data, a.from_id)} said not yet on Commit` : a.kind === 'signoff' ? `${firstName(data, a.from_id)} asks for your sign-off` : `${firstName(data, a.from_id)} nudged you`
   const later = (it: Item) => { const nextS = data.seasons[data.seasons.findIndex(x => x.id === it.season) + 1]
-    if (nextS) { save({ ...it, season: nextS.id }); toast(`${it.title} moved to ${nextS.name}.`) } else { save({ ...it, backlog: true }); toast(`${it.title} moved to the backlog.`) } }
+    if (nextS) { save({ ...it, season: nextS.id }); toast(`${it.title} moved to ${nextS.name}. Pick ${nextS.name} under the season in the sidebar to see it.`) } else { save({ ...it, backlog: true }); toast(`${it.title} moved to the backlog.`) } }
 
   const myLoad = load(me, data, season)
   const pending = items.filter(i => i.stop === 'scope' && data.assignments.some(a => a.item_id === i.id && a.person_id === me))
@@ -115,8 +115,8 @@ export function Home() {
             const role = data.assignments.find(a => a.item_id === it.id && a.person_id === me)!.role
             const n = all.find(x => x.itemId === it.id)
             const owner = fullName(data, leadOf(it.id, data.assignments) ?? '')
-            const detail = role !== 'lead' ? `${owner} owns it. You help (${roleCost(role, it.points)} pts).${n ? ` Waiting on ${firstName(data, n.who)}.` : ''}`
-              : it.stop === 'activate' && it.kpi ? `${it.kpi.name}: add this week's number.` : notYetOn(it) ? `${firstName(data, notYetOn(it)!.from_id)} said not yet: ${notYetOn(it)!.text}` : n ? `Waiting on ${firstName(data, n.who)}: ${n.text.replace(/[.?]$/, '').toLowerCase()}.` : 'Nothing waiting.'
+            const detail = role !== 'lead' ? `${owner} owns it. You help (${roleCost(role, it.points)} ${roleCost(role, it.points) === 1 ? 'pt' : 'pts'}).${n ? ` Waiting on ${n.who === me ? 'you' : firstName(data, n.who)}.` : ''}`
+              : it.stop === 'activate' && it.kpi ? `${it.kpi.name}: add this week's number.` : notYetOn(it) ? `${firstName(data, notYetOn(it)!.from_id)} said not yet: ${notYetOn(it)!.text}` : n ? `Waiting on ${n.who === me ? 'you' : firstName(data, n.who)}: ${n.text.replace(/[.?]$/, '').toLowerCase()}.` : 'Nothing waiting.'
             return <Row key={it.id} it={it} detail={detail}><LinkBtn href={`#/i/${it.id}`}>{role === 'lead' && it.stop === 'activate' ? "Add this week's number" : 'Open'}</LinkBtn></Row>
           })}</ul>
         </Panel>}
