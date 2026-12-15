@@ -12,7 +12,7 @@ export interface Store {
   reset(): Promise<void>
 }
 
-const KEY = 'eos-data-v2'
+const KEY = 'eos-data-v3'
 // JSON clone: structuredClone needs Safari 15.4+
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
