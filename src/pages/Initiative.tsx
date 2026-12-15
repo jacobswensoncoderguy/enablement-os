@@ -2,9 +2,9 @@
 import { ArrowLeft, Check, Diamond, Flag, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { approverFor, ARCS, FIB, fmt, GATE_AFTER, GATE_LABEL, GATE_Q, gateChecks, kpiNow, KPI_LIBRARY, leadOf, leaderId, load, loadIf, money, nextGate, progress, roleCost, STOP_LABEL, STOPS, wsjf } from '../model'
+import { approverFor, ARCS, canMark, FIB, fmt, GATE_AFTER, GATE_LABEL, GATE_Q, gateChecks, kpiNow, KPI_LIBRARY, leadOf, leaderId, load, loadIf, markReady, money, nextGate, progress, roleCost, STOP_LABEL, STOPS, wsjf } from '../model'
 import { useApp } from '../state'
-import type { GateKey, Item, Role } from '../types'
+import type { GateKey, Item, ReadyKey, Role } from '../types'
 import { ArcTag, Avatar, Btn, cx, day, Dial, Field, fullName, inputCls, Panel, Pill, stopTone } from '../ui'
 
 // Text input that saves when you leave it.
@@ -40,6 +40,10 @@ export function Initiative({ id }: { id: string }) {
   const pr = progress(k)
 
   const signedLine = (gk: GateKey) => { const r = it.gates[gk]; return r ? ` · ${fullName(data, r.by).split(' ')[0]}, ${day(r.at)}` : '' }
+  const mark = (key: ReadyKey, on: boolean) => {
+    if (on && !canMark(key, it, data, me)) { toast(`${fullName(data, me).split(' ')[0]} owns ${it.title}, so someone else reviews the content.`, 'warn'); return }
+    save(markReady(it, key, on ? me : null))
+  }
   const goFix = (fix?: string) => document.getElementById(`sec-${fix}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
   return <div>
@@ -101,8 +105,11 @@ export function Initiative({ id }: { id: string }) {
             {checks.filter(c => !c.signOff).map(c => <li key={c.label} className="flex items-center gap-3 py-2.5">
               <span className={cx('grid size-5 place-items-center rounded-full', c.done ? 'bg-good text-white' : 'border-2 border-gray-300')}>{c.done && <Check size={12} strokeWidth={3} />}</span>
               <span className={cx('flex-1 text-[13px]', c.done ? 'text-muted' : 'font-medium')}>{c.label}{c.label === 'Sponsor said go' && it.sponsor_go ? `: ${it.sponsor_go}` : ''}
+                {c.record && <span className="font-normal">{` · ${fullName(data, c.record.by).split(' ')[0]}, ${day(c.record.at)}`}</span>}
+                {c.mark === 'content' && !c.done && c.record && <span className="block text-xs font-normal text-gold">The owner marked this. Someone else needs to review it.</span>}
                 {c.label === 'Team has room this season' && <span className="block text-xs font-normal text-muted">{loadIf(it, data).map(x => `${x.person.name.split(' ')[0]} ${x.after} of ${x.person.capacity}`).join(' · ') || 'Name an owner first'}</span>}</span>
-              {!c.done && <Btn kind="ghost" onClick={() => goFix(c.fix)}>Fix</Btn>}
+              {c.mark ? <Btn kind="ghost" onClick={() => mark(c.mark!, !c.done)}>{c.done ? 'Undo' : 'Mark done'}</Btn>
+                : !c.done && <Btn kind="ghost" onClick={() => goFix(c.fix)}>Fix</Btn>}
             </li>)}
           </ul>
           <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">

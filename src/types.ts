@@ -1,5 +1,7 @@
 export type Stop = 'request' | 'scope' | 'build' | 'activate' | 'close'
 export type GateKey = 'take' | 'commit' | 'ready' | 'proven'
+// Ready-gate checks a person marks done. The activation date is the fourth check and comes from field_activation.
+export type ReadyKey = 'content' | 'guide' | 'briefed'
 
 // Who passed a gate and when. One named approver per gate.
 export interface SignOff { by: string; at: string; note?: string }
@@ -51,6 +53,7 @@ export interface Item {
   rank: number // order inside a board cell
   kpi: Kpi | null
   gates: Partial<Record<GateKey, SignOff>> // the approver's sign-off per gate
+  ready_checks: Partial<Record<ReadyKey, SignOff>> // who marked each Ready check done, and when
   sponsor_go: string | null // evidence the owner attaches that the sponsor said go, e.g. "Email from K. Patel, Dec 9"
   requested_by: string | null
   flags: string[]

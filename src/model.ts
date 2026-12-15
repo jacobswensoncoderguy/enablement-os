@@ -1,5 +1,5 @@
 // Rules the whole app shares: stops and gates, gate checks, priority, progress, capacity and rollups.
-import type { Assignment, Data, GateKey, Item, Kpi, Person, Role, Stop } from './types'
+import type { Assignment, Data, GateKey, Item, Kpi, Person, ReadyKey, Role, SignOff, Stop } from './types'
 
 export const STOPS: Stop[] = ['request', 'scope', 'build', 'activate', 'close']
 export const STOP_LABEL: Record<Stop, string> = { request: 'Request', scope: 'Scope', build: 'Plan & Build', activate: 'Activate & Reinforce', close: 'Close' }
@@ -95,7 +95,23 @@ export function loadIf(it: Item, d: Data): { person: Person; now: number; after:
   })
 }
 
-export interface Check { label: string; done: boolean; signOff?: GateKey; fix?: string }
+export interface Check { label: string; done: boolean; signOff?: GateKey; fix?: string; mark?: ReadyKey; record?: SignOff }
+
+export const READY_LABEL: Record<ReadyKey, string> = {
+  content: 'Content built and reviewed',
+  guide: 'Manager guide and scorecard published',
+  briefed: 'Managers briefed',
+}
+// Anyone on the team can mark a Ready check, except that the owner can't review their own content.
+export function canMark(key: ReadyKey, it: Item, d: Data, me: string): boolean {
+  return key !== 'content' || leadOf(it.id, d.assignments) !== me
+}
+export function markReady(it: Item, key: ReadyKey, by: string | null): Item {
+  const rc = { ...(it.ready_checks ?? {}) }
+  if (by) rc[key] = { by, at: today() }
+  else delete rc[key]
+  return { ...it, ready_checks: rc }
+}
 
 // What must be true to pass a gate. The last check is always the approver's sign-off.
 export function gateChecks(gate: GateKey, it: Item, d: Data): Check[] {
@@ -112,9 +128,16 @@ export function gateChecks(gate: GateKey, it: Item, d: Data): Check[] {
       { label: 'Team has room this season', done: !!lead && loadIf(it, d).every(x => x.after <= x.person.capacity), fix: 'team' },
       { label: 'Sponsor said go', done: !!it.sponsor_go, fix: 'sponsor' },
       sign]
-    case 'ready': return [
-      { label: 'Activation date set', done: !!it.field_activation, fix: 'details' },
-      sign]
+    case 'ready': {
+      const rc = it.ready_checks ?? {}
+      const marked = (key: ReadyKey, ok = true): Check => ({ label: READY_LABEL[key], done: !!rc[key] && ok, mark: key, record: rc[key] })
+      return [
+        marked('content', !!rc.content && rc.content.by !== lead),
+        marked('guide'),
+        { label: 'Activation date set', done: !!it.field_activation, fix: 'details' },
+        marked('briefed'),
+        sign]
+    }
     case 'proven': return [
       { label: 'Number read since activation', done: !!it.kpi && it.kpi.history.length >= 2, fix: 'kpi' },
       sign]

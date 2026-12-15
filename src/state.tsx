@@ -87,7 +87,7 @@ export function AppProvider({ initial, children }: { initial: Data; children: Re
     const item: Item = {
       id: `i${Date.now().toString(36)}`, key: nextKey(data.items), title: 'Untitled', summary: '', story_arc: 'Seller onboarding',
       stop: 'request', season, backlog: false, sponsor_name: null, revenue_number: null, field_activation: null,
-      points: 0, value: 0, urgency: 0, risk: 0, rank: -Date.now(), kpi: null, gates: {}, sponsor_go: null, requested_by: null,
+      points: 0, value: 0, urgency: 0, risk: 0, rank: -Date.now(), kpi: null, gates: {}, ready_checks: {}, sponsor_go: null, requested_by: null,
       flags: [], notes: '', created_at: today, stop_entered_at: today, live_at: null, ...fields,
     }
     save(item)
