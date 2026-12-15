@@ -47,7 +47,7 @@ export const Count = ({ n }: { n: number | string }) => <span className="rounded
 
 export function Panel({ title, count, sub, right, children, className }: { title?: ReactNode; count?: number; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={cx('card p-4', className)}>
-    {title && <div className="mb-3 flex items-center gap-2"><h2 className="text-[15px] font-bold">{title}</h2>{count !== undefined && <Count n={count} />}{sub && <span className="text-xs text-muted">{sub}</span>}<span className="flex-1" />{right}</div>}
+    {title && <div className="mb-3"><div className="flex items-center gap-2"><h2 className="whitespace-nowrap text-[15px] font-bold">{title}</h2>{count !== undefined && <Count n={count} />}<span className="flex-1" />{right}</div>{sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}</div>}
     {children}
   </section>
 }
