@@ -1,86 +1,122 @@
-// Home: what needs a decision, your own work, where the season stands, and whether it is moving the numbers.
-import { AlertTriangle, ArrowRight, CircleCheck, Clock, Users } from 'lucide-react'
+// Home: what waits on you, what you wait on, and whether the work is paying off. Leaders and team members see the same parts in a different order.
+import { ArrowRight, Bell, Check, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { fmt, gateChecks, GATE_LABEL, leadOf, load, needs, nextGate, progress, rollups, STOP_LABEL, STOPS, daysSince } from '../model'
+import { daysSince, GATE_LABEL, GATE_Q, impactLine, leaderId, leadOf, load, needs, roleCost, STOP_LABEL, type Need } from '../model'
 import { useApp } from '../state'
-import { ArcTag, Dial, PageHead, Panel, Pill } from '../ui'
+import type { Item } from '../types'
+import { ArcTag, Avatar, Bar, Btn, Count, day, firstName, fullName, LinkBtn, Panel, PanelLink, Pill, stopTone } from '../ui'
+import { Intake } from './Intake'
+
+function Row({ it, detail, tone, children }: { it: Item; detail: string; tone?: 'bad'; children?: React.ReactNode }) {
+  return <li className="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5">
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-2"><a href={`#/i/${it.id}`} className="truncate text-[13px] font-semibold hover:text-accent">{it.title}</a><ArcTag arc={it.story_arc} /><Pill tone={stopTone(it.stop)}>{STOP_LABEL[it.stop]}</Pill></div>
+      <div className={tone === 'bad' ? 'mt-0.5 text-xs font-medium text-bad' : 'mt-0.5 text-xs text-muted'}>{detail}</div>
+    </div>
+    <div className="flex shrink-0 gap-1.5">{children}</div>
+  </li>
+}
+
+const Group = ({ label, children }: { label: string; children: React.ReactNode }) =>
+  <div className="mb-4 last:mb-0"><div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</div><ul className="space-y-2">{children}</ul></div>
 
 export function Home() {
-  const { data, season, me } = useApp()
-  const s = data.seasons.find(x => x.id === season)
-  const items = data.items.filter(i => i.season === season && !i.backlog)
-  const inFlight = items.filter(i => ['size', 'plan', 'build', 'live'].includes(i.stop))
-  const ns = needs(data, season)
-  const [showAll, setShowAll] = useState(false)
-  const used = data.people.reduce((a, p) => a + load(p.id, data, season), 0), cap = data.people.reduce((a, p) => a + p.capacity, 0)
-  const prs = items.map(i => progress(i.kpi)).filter((p): p is number => p !== null)
-  const avgPr = prs.length ? prs.reduce((a, b) => a + b, 0) / prs.length : 0
-  const mine = items.filter(i => leadOf(i.id, data.assignments) === me && i.stop !== 'closed')
+  const { data, season, me, save, signOff, toast } = useApp()
+  const [intake, setIntake] = useState(false)
+  const all = needs(data, season)
+  const item = (n: Need) => data.items.find(i => i.id === n.itemId)!
   const meP = data.people.find(p => p.id === me)
-  const rs = rollups(items).slice(0, 4)
-  const recent = [...items].sort((a, b) => b.stop_entered_at.localeCompare(a.stop_entered_at)).slice(0, 5)
+  const isLeader = me === leaderId(data)
+  const myItems = data.items.filter(i => i.season === season && !i.backlog && data.assignments.some(a => a.item_id === i.id && a.person_id === me))
+  const mine = all.filter(n => n.who === me)
+  const others = all.filter(n => n.who !== me && (isLeader || myItems.some(i => i.id === n.itemId)))
+  const items = data.items.filter(i => i.season === season && !i.backlog)
+  const s = data.seasons.find(x => x.id === season)
+  const imp = impactLine(items)
+  const launchedN = imp.count, building = items.filter(i => i.stop === 'build').length
 
-  const tiles = [
-    { label: 'In flight', value: inFlight.length, sub: `${items.filter(i => i.stop === 'ask').length} new asks waiting`, href: '#/board' },
-    { label: 'Waiting on a sign-off', value: ns.filter(n => n.kind === 'signoff').length, sub: 'Last check left at a gate', href: '#needs' },
-    { label: 'Team capacity used', value: `${Math.round((used / cap) * 100)}%`, sub: `${used} of ${cap} points`, href: '#/team' },
-    { label: 'Progress to target', value: `${Math.round(avgPr * 100)}%`, sub: `Average across ${prs.length} KPIs`, href: '#/impact' },
-  ]
+  const nudge = async (n: Need) => {
+    const text = `Hi ${n.who.split(' ')[0]}, checking on ${item(n).title}: ${n.kind === 'go' ? 'can you confirm you are good to go?' : n.kind === 'review' ? 'can we review the result together?' : 'it is waiting on you.'}`
+    try { await navigator.clipboard.writeText(text); toast('Nudge copied. Paste it into Slack or email.') } catch { toast(text) }
+  }
+  const decline = (it: Item) => { save({ ...it, backlog: true, flags: [...it.flags, 'Declined'] }); toast(`${it.title} declined. It stays in the backlog.`) }
+
+  const by = (kind: Need['kind'], gate?: string) => mine.filter(n => n.kind === kind && (!gate || n.gate === gate))
+  const commit = by('decide', 'commit'), ready = by('decide', 'ready'), late = by('late'), reqs = by('request'), todo = by('todo')
+
+  const myLoad = load(me, data, season)
+  const pending = items.filter(i => i.stop === 'scope' && data.assignments.some(a => a.item_id === i.id && a.person_id === me))
+  const ifAll = myLoad + pending.reduce((s2, i) => s2 + roleCost(data.assignments.find(a => a.item_id === i.id && a.person_id === me)!.role, i.points), 0)
 
   return <div>
-    <PageHead title={`${s?.name ?? ''} · ${s?.span ?? ''}`} sub={s ? `Theme: ${s.theme.join(', ')}. Outcomes: ${s.outcomes.join('; ')}.` : ''} />
+    <header className="mb-5 flex items-start gap-3">
+      <div className="flex-1">
+        <h1 className="text-[22px] font-bold tracking-tight">{isLeader
+          ? mine.length ? `${meP?.name.split(' ')[0]}, ${mine.length} ${mine.length === 1 ? 'thing is' : 'things are'} waiting on you.` : `${meP?.name.split(' ')[0]}, nothing is waiting on you.`
+          : `${meP?.name.split(' ')[0]}, here is your work.`}</h1>
+        <p className="mt-1 text-[13px] text-muted">{s?.name} · {s?.span} · {launchedN} activated, {building} in Plan &amp; Build</p>
+      </div>
+      {isLeader && <LinkBtn href="#/board">Open board</LinkBtn>}
+      <Btn kind="primary" onClick={() => setIntake(true)}><Plus size={15} />New request</Btn>
+    </header>
 
-    <div className="grid grid-cols-4 gap-4">
-      {tiles.map(t => <a key={t.label} href={t.href} className="group rounded-xl border border-line bg-white p-4 hover:border-accent/50">
-        <div className="text-xs font-semibold text-muted">{t.label}</div>
-        <div className="mt-1 text-[28px] font-bold tracking-tight">{t.value}</div>
-        <div className="flex items-center justify-between text-xs text-muted">{t.sub}<ArrowRight size={14} className="opacity-0 transition-opacity group-hover:opacity-100" /></div>
-      </a>)}
-    </div>
-
-    <section id="needs" className="mt-5 rounded-xl border border-amber-200 bg-gold-soft p-4">
-      <div className="mb-2 flex items-center gap-2 text-[13px] font-bold text-amber-900"><AlertTriangle size={15} />Needs a decision · {ns.length}</div>
-      {ns.length ? <div className="flex flex-wrap gap-2">{(showAll ? ns : ns.slice(0, 6)).map((n, k) => <a key={k} href={n.itemId ? `#/i/${n.itemId}` : '#/team'} className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium shadow-sm hover:text-accent">
-        {n.kind === 'signoff' ? <CircleCheck size={14} className="text-gold" /> : n.kind === 'late' ? <Clock size={14} className="text-bad" /> : <Users size={14} className="text-bad" />}{n.text}</a>)}
-        {ns.length > 6 && <button onClick={() => setShowAll(v => !v)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-amber-900 hover:bg-white/60">{showAll ? 'Show fewer' : `Show all ${ns.length}`}</button>}</div>
-        : <p className="text-[13px] text-amber-900">Nothing waiting on a decision.</p>}
-    </section>
-
-    <div className="mt-5 grid grid-cols-[minmax(0,1fr)_380px] gap-5">
+    <div className="grid grid-cols-[1fr_380px] gap-5">
       <div className="space-y-5">
-        <Panel title={`Your work${meP ? `, ${meP.name.split(' ')[0]}` : ''}`} sub="Initiatives you own and the next step on each." right={<a href="#/team" className="text-xs font-semibold text-accent">Team view</a>}>
-          {mine.length ? <ul className="divide-y divide-line">{mine.map(i => {
-            const g = nextGate(i), open = g ? gateChecks(g, i, data).filter(c => !c.done) : []
-            return <li key={i.id}><a href={`#/i/${i.id}`} className="flex items-center gap-3 py-2.5 hover:text-accent">
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{i.title}</span><span className="text-xs text-muted">{open.length ? `Next: ${open[0].label.toLowerCase()} (${GATE_LABEL[g!]} gate)` : g ? `Ready to pass the ${GATE_LABEL[g]} gate` : 'Done'}</span></span>
-              <ArcTag arc={i.story_arc} /><Pill tone="accent">{STOP_LABEL[i.stop]}</Pill></a></li>
-          })}</ul> : <p className="text-[13px] text-muted">You don't own anything this season. Pick who you are at the bottom of the sidebar.</p>}
-        </Panel>
+        {(isLeader || mine.length > 0) && <Panel title="Waiting on you" count={mine.length}>
+          {!mine.length && <p className="text-[13px] text-muted">Nothing needs your decision right now.</p>}
+          {commit.length > 0 && <Group label={`Commit: ${GATE_Q.commit.toLowerCase()}`}>{commit.map(n => { const it = item(n); const lead = leadOf(it.id, data.assignments)
+            return <Row key={n.itemId} it={it} detail={`${fullName(data, lead ?? '')} owns it · ${it.points} pts · ${it.sponsor_go ?? ''}`}>
+              <Btn kind="primary" onClick={() => signOff(it, 'commit')}><Check size={14} />Approve</Btn><Btn onClick={() => toast(`${it.title} stays in Scope.`)}>Not yet</Btn></Row> })}</Group>}
+          {ready.length > 0 && <Group label={`Ready: ${GATE_Q.ready.toLowerCase()}`}>{ready.map(n => { const it = item(n)
+            return <Row key={n.itemId} it={it} detail={`Activates ${day(it.field_activation!)}`}><Btn onClick={() => location.assign(`#/i/${it.id}`)}>Review and sign</Btn></Row> })}</Group>}
+          {late.length > 0 && <Group label="Late">{late.map(n => { const it = item(n)
+            return <Row key={n.itemId} it={it} tone="bad" detail={`Missed activation ${day(it.field_activation!)} · ${daysSince(it.field_activation!)} days ago`}><Btn onClick={() => location.assign(`#/i/${it.id}`)}>Reschedule</Btn></Row> })}</Group>}
+          {reqs.length > 0 && <Group label={`New requests: ${GATE_Q.take.toLowerCase()}`}>{reqs.map(n => { const it = item(n)
+            return <Row key={n.itemId} it={it} detail={`${it.sponsor_name ? `Sponsor named: ${it.sponsor_name}` : 'No sponsor named'}${it.requested_by ? ` · from ${it.requested_by}` : ''}`}>
+              <Btn kind="primary" onClick={() => signOff(it, 'take')}>Take it</Btn><Btn onClick={() => toast(`${it.title} stays in Request.`)}>Not now</Btn><Btn kind="ghost" onClick={() => decline(it)}>Decline</Btn></Row> })}</Group>}
+          {todo.length > 0 && <Group label="Your next steps">{todo.map(n => { const it = item(n)
+            return <Row key={n.itemId} it={it} detail={`Next: ${n.text.toLowerCase()}. Then ${firstName(data, leaderId(data))} decides ${GATE_LABEL[n.gate!]}.`}><LinkBtn href={`#/i/${it.id}`}>Open</LinkBtn></Row> })}</Group>}
+        </Panel>}
 
-        <Panel title="Where work sits" sub="Count and effort at each stop. Open the board to move work." right={<a href="#/board" className="text-xs font-semibold text-accent">Open board</a>}>
-          <div className="grid grid-cols-6 gap-2">{STOPS.map(st => {
-            const at = items.filter(i => i.stop === st)
-            return <a key={st} href="#/board" className="rounded-lg bg-canvas p-3 hover:bg-accent-soft">
-              <div className="text-xs font-semibold text-muted">{STOP_LABEL[st]}</div>
-              <div className="text-2xl font-bold">{at.length}</div>
-              <div className="text-[11px] text-muted">{at.reduce((a, i) => a + i.points, 0)} pts</div>
-            </a>
-          })}</div>
-        </Panel>
+        {!isLeader && <Panel title="Your work" count={myItems.length}>
+          <ul className="space-y-2">{myItems.map(it => {
+            const role = data.assignments.find(a => a.item_id === it.id && a.person_id === me)!.role
+            const n = all.find(x => x.itemId === it.id)
+            const owner = fullName(data, leadOf(it.id, data.assignments) ?? '')
+            const detail = role !== 'lead' ? `${owner} owns it. You help (${roleCost(role, it.points)} pts).${n ? ` Waiting on ${firstName(data, n.who)}.` : ''}`
+              : it.stop === 'activate' && it.kpi ? `${it.kpi.name}: add this week's number.` : n ? `Waiting on ${firstName(data, n.who)}: ${n.text.toLowerCase()}.` : 'Nothing waiting.'
+            return <Row key={it.id} it={it} detail={detail}><LinkBtn href={`#/i/${it.id}`}>{role === 'lead' && it.stop === 'activate' ? "Add this week's number" : 'Open'}</LinkBtn></Row>
+          })}</ul>
+        </Panel>}
       </div>
 
       <div className="space-y-5">
-        <Panel title="Impact snapshot" right={<a href="#/impact" className="text-xs font-semibold text-accent">Open Impact</a>}>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-3">{rs.map(r => <a key={r.name} href="#/impact" className="flex flex-col items-center text-center">
-            <Dial size={120} pct={r.progress} value={fmt(r.now, r.unit).replace(' days', 'd')} color={r.kind === 'leading' ? '#16A34A' : '#4338CA'} />
-            <span className="-mt-1 text-xs font-semibold">{r.name}</span><span className="text-[11px] text-muted">target {fmt(r.target, r.unit)}</span></a>)}</div>
+        <Panel title="Waiting on others" count={others.length}>
+          {!others.length && <p className="text-[13px] text-muted">Nobody owes you anything right now.</p>}
+          <ul className="space-y-3">{others.slice(0, 8).map(n => {
+            const p = data.people.find(x => x.id === n.who)
+            return <li key={n.itemId + n.kind} className="flex items-center gap-2.5">
+              <Avatar person={p ?? { id: 'p0', name: n.who, title: '', capacity: 0, on_leave: false }} size={26} />
+              <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-medium">{p?.name ?? n.who} · {n.kind === 'go' ? 'Sponsor go' : n.kind === 'review' ? 'Result review' : n.kind === 'decide' ? `${GATE_LABEL[n.gate!]} decision` : n.kind === 'request' ? 'Take it or not' : n.text}</div>
+                <div className="truncate text-xs text-muted">{item(n).title} · {daysSince(n.since)} days</div></div>
+              <Btn kind="ghost" onClick={() => nudge(n)}><Bell size={14} />Nudge</Btn>
+            </li>
+          })}</ul>
         </Panel>
-        <Panel title="Recently moved">
-          <ul className="space-y-2.5">{recent.map(i => <li key={i.id} className="flex items-center gap-2 text-[13px]">
-            <a href={`#/i/${i.id}`} className="min-w-0 flex-1 truncate font-medium hover:text-accent">{i.title}</a>
-            <Pill>{STOP_LABEL[i.stop]}</Pill><span className="w-14 text-right text-[11px] text-muted">{(d => d <= 0 ? 'today' : `${d}d ago`)(daysSince(i.stop_entered_at))}</span></li>)}</ul>
-        </Panel>
+        {isLeader ? <Panel title="Is it paying off?" right={<PanelLink href="#/impact">Impact <ArrowRight size={13} className="inline" /></PanelLink>}>
+          <p className="text-[15px] font-semibold leading-6">{imp.text}</p>
+          <p className="mt-1 text-xs text-muted">Covers {imp.count} initiatives in Activate &amp; Reinforce or Close.</p>
+        </Panel> : <Panel title="Your season load">
+          <div className="text-[28px] font-bold tracking-tight">{myLoad} of {meP?.capacity} pts</div>
+          <Bar pct={myLoad / (meP?.capacity || 1)} className="mt-2" h={8} />
+          {pending.length > 0 && <p className="mt-2 text-xs text-muted">{ifAll} of {meP?.capacity} if {pending.map(i => i.title).join(' and ')} {pending.length === 1 ? 'is' : 'are'} committed.</p>}
+        </Panel>}
+        {isLeader && <Panel title="Your work" count={myItems.length}><ul className="space-y-2">{myItems.map(it => <li key={it.id} className="flex items-center gap-2 text-[13px]">
+          <a href={`#/i/${it.id}`} className="flex-1 truncate font-medium hover:text-accent">{it.title}</a><Pill tone={stopTone(it.stop)}>{STOP_LABEL[it.stop]}</Pill></li>)}</ul></Panel>}
+        {!isLeader && <Panel title="Stuck?"><p className="text-[13px] text-ink-2">Open any item and use Raise a blocker. It goes to {fullName(data, leaderId(data))}.</p></Panel>}
       </div>
     </div>
+    <Intake open={intake} onOpenChange={setIntake} />
+    <span className="hidden"><Count n={0} /></span>
   </div>
 }

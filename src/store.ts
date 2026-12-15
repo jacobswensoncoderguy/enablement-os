@@ -61,7 +61,7 @@ function supaStore(sb: SupabaseClient): Store {
       const [people, seasons, items, assignments] = await Promise.all([
         sb.from('people').select('*').order('name'),
         sb.from('seasons').select('*').order('id'),
-        sb.from('items').select('id,key,title,summary,story_arc,stop,season,backlog,sponsor_name,revenue_number,field_activation,points,value,urgency,risk,rank,kpi,gates,flags,notes,created_at,stop_entered_at,live_at').order('rank'),
+        sb.from('items').select('id,key,title,summary,story_arc,stop,season,backlog,sponsor_name,revenue_number,field_activation,points,value,urgency,risk,rank,kpi,gates,flags,notes,created_at,stop_entered_at,live_at,sponsor_go,requested_by').order('rank'),
         sb.from('assignments').select('*'),
       ])
       return { people: must(people), seasons: must(seasons), items: must(items), assignments: must(assignments) } as Data

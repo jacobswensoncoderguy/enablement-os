@@ -1,5 +1,8 @@
-export type Stop = 'ask' | 'size' | 'plan' | 'build' | 'live' | 'closed'
-export type GateKey = 'sponsor' | 'capacity' | 'go' | 'ready' | 'proven'
+export type Stop = 'request' | 'scope' | 'build' | 'activate' | 'close'
+export type GateKey = 'take' | 'commit' | 'ready' | 'proven'
+
+// Who passed a gate and when. One named approver per gate.
+export interface SignOff { by: string; at: string; note?: string }
 export type Role = 'lead' | 'core' | 'consult'
 
 // The one number an initiative is meant to move. The last history value is "now".
@@ -47,7 +50,9 @@ export interface Item {
   risk: number
   rank: number // order inside a board cell
   kpi: Kpi | null
-  gates: Record<GateKey, boolean> // the one sign-off per gate a person gives
+  gates: Partial<Record<GateKey, SignOff>> // the approver's sign-off per gate
+  sponsor_go: string | null // evidence the owner attaches that the sponsor said go, e.g. "Email from K. Patel, Dec 9"
+  requested_by: string | null
   flags: string[]
   notes: string
   created_at: string

@@ -1,8 +1,8 @@
 // App state: one copy of the data, every edit saved through the store, and a hash router.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { store } from './store'
-import { canMove, GATE_LABEL, leadOf, move, nextKey } from './model'
-import type { Assignment, Data, Item, Stop } from './types'
+import { approverFor, leaderId, GATE_LABEL, gateChecks, leadOf, move, nextGate, nextKey, signAndMove, STOP_LABEL, STOPS } from './model'
+import type { Assignment, Data, GateKey, Item, Stop } from './types'
 
 interface Toast { id: number; text: string; tone: 'ok' | 'warn'; action?: { label: string; href: string } }
 
@@ -13,11 +13,14 @@ interface Ctx {
   setMe(id: string): void
   save(item: Item): void
   moveTo(item: Item, to: Stop, patch?: Partial<Item>): boolean
+  signOff(item: Item, gate?: GateKey): boolean
   setLead(itemId: string, personId: string | null): void
   setTeam(itemId: string, team: Assignment[]): void
   add(fields: Partial<Item>, lead: string | null): Item
   toast(text: string, tone?: Toast['tone'], action?: Toast['action']): void
   toasts: Toast[]
+  q: string
+  setQ(q: string): void
   dismiss(id: number): void
 }
 
@@ -26,8 +29,9 @@ export const useApp = () => useContext(C)!
 
 export function AppProvider({ initial, children }: { initial: Data; children: ReactNode }) {
   const [data, setData] = useState(initial)
-  const [me, setMeState] = useState(() => localStorage.getItem('eos-me') ?? initial.people[0]?.id ?? '')
+  const [me, setMeState] = useState(() => localStorage.getItem('eos-me') ?? leaderId(initial))
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [q, setQ] = useState('')
   const season = initial.seasons[0]?.id ?? 's1'
 
   const dismiss = useCallback((id: number) => setToasts(t => t.filter(x => x.id !== id)), [])
@@ -54,23 +58,36 @@ export function AppProvider({ initial, children }: { initial: Data; children: Re
     setTeam(itemId, personId ? [{ item_id: itemId, person_id: personId, role: 'lead' }, ...rest] : rest)
   }, [data.assignments, setTeam])
 
-  const moveTo = useCallback((item: Item, to: Stop, patch: Partial<Item> = {}) => {
-    const r = canMove(item, to, data)
-    if (!r.ok) {
-      toast(`${item.title} can't pass the ${GATE_LABEL[r.gate]} gate yet: ${r.missing.join(', ').toLowerCase()}.`, 'warn', { label: 'Open', href: `#/i/${item.id}` })
-      return false
+  // The approver signs the next gate; the item moves to the next stop.
+  const signOff = useCallback((item: Item, gate = nextGate(item) ?? undefined) => {
+    if (!gate) return false
+    const approver = approverFor(item, gate, data)
+    if (me !== approver) {
+      const who = data.people.find(p => p.id === approver)?.name ?? 'the approver'
+      toast(`Only ${who} can sign ${GATE_LABEL[gate]} for ${item.title}.`, 'warn'); return false
     }
-    save({ ...move(item, to), ...patch })
+    const open = gateChecks(gate, item, data).filter(c => !c.done && !c.signOff)
+    if (open.length) { toast(`${item.title} can't pass ${GATE_LABEL[gate]} yet. Still needed: ${open.map(c => c.label.toLowerCase()).join(', ')}.`, 'warn', { label: 'Open', href: `#/i/${item.id}` }); return false }
+    const next = signAndMove(item, gate, me)
+    save(next)
+    toast(`${item.title} moved to ${STOP_LABEL[next.stop]}.`)
     return true
-  }, [data, save, toast])
+  }, [data, me, save, toast])
+
+  // Dragging a card one stop forward is the same as signing that gate. Moving back needs no sign-off.
+  const moveTo = useCallback((item: Item, to: Stop, patch: Partial<Item> = {}) => {
+    const from = STOPS.indexOf(item.stop), dest = STOPS.indexOf(to)
+    if (dest <= from) { save({ ...move(item, to), ...patch }); return true }
+    if (dest > from + 1) { toast('Move one stop at a time, so each gate gets its sign-off.', 'warn'); return false }
+    return signOff({ ...item, ...patch })
+  }, [save, signOff, toast])
 
   const add = useCallback((fields: Partial<Item>, lead: string | null) => {
     const today = new Date().toISOString().slice(0, 10)
     const item: Item = {
       id: `i${Date.now().toString(36)}`, key: nextKey(data.items), title: 'Untitled', summary: '', story_arc: 'Seller onboarding',
-      stop: 'ask', season, backlog: false, sponsor_name: null, revenue_number: null, field_activation: null,
-      points: 3, value: 3, urgency: 3, risk: 3, rank: -Date.now(), kpi: null,
-      gates: { sponsor: false, capacity: false, go: false, ready: false, proven: false },
+      stop: 'request', season, backlog: false, sponsor_name: null, revenue_number: null, field_activation: null,
+      points: 0, value: 0, urgency: 0, risk: 0, rank: -Date.now(), kpi: null, gates: {}, sponsor_go: null, requested_by: null,
       flags: [], notes: '', created_at: today, stop_entered_at: today, live_at: null, ...fields,
     }
     save(item)
@@ -80,8 +97,8 @@ export function AppProvider({ initial, children }: { initial: Data; children: Re
 
   const setMe = useCallback((id: string) => { setMeState(id); try { localStorage.setItem('eos-me', id) } catch { /* ignore */ } }, [])
 
-  const value = useMemo(() => ({ data, season, me, setMe, save, moveTo, setLead, setTeam, add, toast, toasts, dismiss }),
-    [data, season, me, setMe, save, moveTo, setLead, setTeam, add, toast, toasts, dismiss])
+  const value = useMemo(() => ({ data, season, me, setMe, save, moveTo, signOff, setLead, setTeam, add, toast, toasts, dismiss, q, setQ }),
+    [data, season, me, setMe, save, moveTo, signOff, setLead, setTeam, add, toast, toasts, dismiss, q])
   return <C.Provider value={value}>{children}</C.Provider>
 }
 

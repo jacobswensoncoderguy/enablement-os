@@ -1,11 +1,11 @@
 // One initiative: its KPI, the next gate's checks, its priority, team and details. Every edit flows to the board and the reports.
-import { ArrowLeft, Check, ChevronRight, Diamond, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, Diamond, Flag, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ARCS, canMove, FIB, fmt, GATE_AFTER, GATE_LABEL, gateChecks, kpiNow, KPI_LIBRARY, leadOf, load, money, nextGate, progress, roleCost, STOP_LABEL, STOPS, wsjf } from '../model'
+import { approverFor, ARCS, FIB, fmt, GATE_AFTER, GATE_LABEL, GATE_Q, gateChecks, kpiNow, KPI_LIBRARY, leadOf, leaderId, load, loadIf, money, nextGate, progress, roleCost, STOP_LABEL, STOPS, wsjf } from '../model'
 import { useApp } from '../state'
-import type { Item, Role } from '../types'
-import { ArcTag, Avatar, Btn, cx, Dial, Field, inputCls, Panel, Pill } from '../ui'
+import type { GateKey, Item, Role } from '../types'
+import { ArcTag, Avatar, Btn, cx, day, Dial, Field, fullName, inputCls, Panel, Pill, stopTone } from '../ui'
 
 // Text input that saves when you leave it.
 function Edit({ value, onSave, area, ...p }: { value: string; onSave(v: string): void; area?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -20,7 +20,7 @@ function Edit({ value, onSave, area, ...p }: { value: string; onSave(v: string):
 
 export function Initiative({ id }: { id: string }) {
   const app = useApp()
-  const { data, save, moveTo, setLead, setTeam, toast } = app
+  const { data, me, save, moveTo, signOff, setLead, setTeam, toast } = app
   const it = data.items.find(i => i.id === id)
   const [reading, setReading] = useState('')
   const [addWho, setAddWho] = useState('')
@@ -31,25 +31,28 @@ export function Initiative({ id }: { id: string }) {
   const next = STOPS[si + 1], prev = STOPS[si - 1]
   const g = nextGate(it)
   const checks = g ? gateChecks(g, it, data) : []
-  const left = checks.filter(c => !c.done).length
+  const open = checks.filter(c => !c.done && !c.signOff)
+  const approver = g ? approverFor(it, g, data) : ''
+  const iSign = approver === me
   const leadId = leadOf(it.id, data.assignments)
   const team = data.assignments.filter(a => a.item_id === it.id)
   const k = it.kpi
   const pr = progress(k)
 
+  const signedLine = (gk: GateKey) => { const r = it.gates[gk]; return r ? ` · ${fullName(data, r.by).split(' ')[0]}, ${day(r.at)}` : '' }
   const goFix = (fix?: string) => document.getElementById(`sec-${fix}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
   return <div>
     <a href="#/initiatives" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink"><ArrowLeft size={14} />Initiatives</a>
     <header className="mt-2 flex flex-wrap items-start gap-3">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span className="font-semibold">{it.key}</span><ArcTag arc={it.story_arc} /><Pill tone="accent">{STOP_LABEL[it.stop]}</Pill><Pill>Priority {wsjf(it)}</Pill>{it.flags.map(f => <Pill key={f} tone="bad">{f}</Pill>)}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span className="font-semibold">{it.key}</span><ArcTag arc={it.story_arc} /><Pill tone={stopTone(it.stop)}>{STOP_LABEL[it.stop]}</Pill>{it.stop !== 'request' && <Pill>Value ÷ effort {wsjf(it)}</Pill>}{it.flags.map(f => <Pill key={f} tone="bad">{f}</Pill>)}</div>
         <Edit value={it.title} onSave={v => v.trim() && up({ title: v.trim() })} aria-label="Title" className="mt-2 border-transparent bg-transparent px-0 text-[22px] font-bold tracking-tight hover:border-line focus:px-2" />
       </div>
       <div className="flex gap-2 pt-6">
         {prev && <Btn kind="ghost" onClick={() => moveTo(it, prev) && toast(`Moved back to ${STOP_LABEL[prev]}.`)}>Back to {STOP_LABEL[prev]}</Btn>}
-        {next && <Btn kind="primary" disabled={left > 0} onClick={() => canMove(it, next, data).ok && moveTo(it, next) && toast(`${it.title} moved to ${STOP_LABEL[next]}.`)}>
-          Move to {STOP_LABEL[next]}{left > 0 && ` · ${left} check${left > 1 ? 's' : ''} left`}<ChevronRight size={15} /></Btn>}
+        <Btn kind="ghost" onClick={() => { up({ flags: it.flags.includes('Blocked') ? it.flags : [...it.flags, 'Blocked'] }); toast(`Blocker raised. ${fullName(data, leaderId(data))} sees it on Home.`) }}><Flag size={14} />Raise a blocker</Btn>
+        <Btn kind="ghost" onClick={() => { up({ backlog: true }); toast(`${it.title} stopped. It stays in the backlog.`); location.hash = '#/initiatives' }}>Stop this work</Btn>
       </div>
     </header>
 
@@ -57,7 +60,7 @@ export function Initiative({ id }: { id: string }) {
       {STOPS.map((s, i) => <li key={s} className="flex flex-1 items-center last:flex-none">
         <span className={cx('flex items-center gap-2 text-[13px] font-semibold', i < si ? 'text-good' : i === si ? 'text-accent' : 'text-muted')}>
           <span className={cx('grid size-6 place-items-center rounded-full text-[11px]', i < si ? 'bg-good-soft' : i === si ? 'bg-accent text-white' : 'bg-cell')}>{i < si ? <Check size={13} /> : i + 1}</span>{STOP_LABEL[s]}</span>
-        {GATE_AFTER[s] && <span className="mx-3 flex flex-1 items-center gap-1.5"><span className="h-px flex-1 bg-line" /><span className={cx('inline-flex items-center gap-1 text-[11px] font-semibold', it.gates[GATE_AFTER[s]!] ? 'text-good' : 'text-gold')}><Diamond size={10} fill="currentColor" />{GATE_LABEL[GATE_AFTER[s]!]}</span><span className="h-px flex-1 bg-line" /></span>}
+        {GATE_AFTER[s] && <span className="mx-3 flex flex-1 items-center gap-1.5"><span className="h-px flex-1 bg-line" /><span className={cx('inline-flex items-center gap-1 text-[11px] font-semibold', it.gates[GATE_AFTER[s]!] ? 'text-good' : 'text-gold')}><Diamond size={10} fill="currentColor" />{GATE_LABEL[GATE_AFTER[s]!]}{signedLine(GATE_AFTER[s]!)}</span><span className="h-px flex-1 bg-line" /></span>}
       </li>)}
     </ol>
 
@@ -92,15 +95,22 @@ export function Initiative({ id }: { id: string }) {
             </>}
         </Panel>
 
-        {g && <Panel title={`Next gate: ${GATE_LABEL[g]}`} sub={`Pass these to move to ${STOP_LABEL[next]}.`} right={<Pill tone={left ? 'gold' : 'good'}>{left ? `${left} left` : 'Ready to move'}</Pill>}>
+        {g && <Panel title={iSign ? 'Your decision' : `Next: ${GATE_LABEL[g]}`} sub={`${GATE_Q[g]} ${fullName(data, approver)} signs.`}
+          right={<Pill tone={open.length ? 'gold' : 'good'}>{open.length ? `${checks.length - 1 - open.length} of ${checks.length - 1} checks done` : 'Ready to sign'}</Pill>}>
           <ul className="divide-y divide-line">
-            {checks.map(c => <li key={c.label} className="flex items-center gap-3 py-2.5">
+            {checks.filter(c => !c.signOff).map(c => <li key={c.label} className="flex items-center gap-3 py-2.5">
               <span className={cx('grid size-5 place-items-center rounded-full', c.done ? 'bg-good text-white' : 'border-2 border-gray-300')}>{c.done && <Check size={12} strokeWidth={3} />}</span>
-              <span className={cx('flex-1 text-[13px]', c.done ? 'text-muted' : 'font-medium')}>{c.label}</span>
-              {c.signOff ? <Btn kind={c.done ? 'ghost' : 'default'} onClick={() => up({ gates: { ...it.gates, [c.signOff!]: !c.done } })}>{c.done ? 'Undo' : 'Mark signed off'}</Btn>
-                : !c.done && <Btn kind="ghost" onClick={() => goFix(c.fix)}>Fix</Btn>}
+              <span className={cx('flex-1 text-[13px]', c.done ? 'text-muted' : 'font-medium')}>{c.label}{c.label === 'Sponsor said go' && it.sponsor_go ? `: ${it.sponsor_go}` : ''}
+                {c.label === 'Team has room this season' && <span className="block text-xs font-normal text-muted">{loadIf(it, data).map(x => `${x.person.name.split(' ')[0]} ${x.after} of ${x.person.capacity}`).join(' · ') || 'Name an owner first'}</span>}</span>
+              {!c.done && <Btn kind="ghost" onClick={() => goFix(c.fix)}>Fix</Btn>}
             </li>)}
           </ul>
+          <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+            {iSign ? <><Btn kind="primary" disabled={open.length > 0} onClick={() => signOff(it, g)}><Check size={14} />Sign {GATE_LABEL[g]} and move to {STOP_LABEL[next]}</Btn>
+              {open.length > 0 && <span className="text-xs text-muted">Finish the checks above first.</span>}</>
+              : <><Btn onClick={async () => { const t = `Hi ${fullName(data, approver).split(' ')[0]}, ${it.title} is ready for your ${GATE_LABEL[g]} sign-off.`; try { await navigator.clipboard.writeText(t); toast('Ask copied. Paste it into Slack or email.') } catch { toast(t) } }}>Ask {fullName(data, approver).split(' ')[0]} to sign off</Btn>
+                <span className="text-xs text-muted">Only {fullName(data, approver)} can sign this gate.</span></>}
+          </div>
         </Panel>}
 
         <Panel title="Problem and notes">
@@ -116,7 +126,7 @@ export function Initiative({ id }: { id: string }) {
           <div className="flex flex-col items-center"><Dial pct={pr ?? 0} value={pr === null ? 'n/a' : `${Math.round(pr * 100)}%`} unit={k ? `${fmt(k.baseline, k.unit)} to ${fmt(k.target, k.unit)}` : 'Pick a KPI'} color={k?.kind === 'lagging' ? '#4338CA' : '#16A34A'} /></div>
         </Panel>
 
-        <Panel title="Priority" sub="Cost of delay divided by effort. Higher goes first." right={<span className="text-2xl font-bold">{wsjf(it)}</span>}>
+        <Panel title="Value ÷ effort" sub="Value, urgency and risk cut added up, then divided by effort. Higher goes first." right={<span className="text-2xl font-bold">{wsjf(it)}</span>}>
           <div id="sec-priority" className="grid grid-cols-4 gap-2">
             {(['value', 'urgency', 'risk', 'points'] as const).map(f => <Field key={f} label={{ value: 'Value', urgency: 'Urgency', risk: 'Risk cut', points: 'Effort' }[f]}>
               <select value={it[f]} onChange={e => up({ [f]: Number(e.target.value) })} className={cx(inputCls, 'px-2')}>{FIB.map(n => <option key={n}>{n}</option>)}</select></Field>)}
@@ -146,12 +156,13 @@ export function Initiative({ id }: { id: string }) {
 
         <Panel title="Details">
           <div id="sec-details" className="space-y-3">
-            <div id="sec-sponsor"><Field label="Sponsor"><Edit value={it.sponsor_name ?? ''} onSave={v => up({ sponsor_name: v.trim() || null })} placeholder="Leader backing it" /></Field></div>
-            <Field label="Launch date"><input type="date" value={it.field_activation ?? ''} onChange={e => up({ field_activation: e.target.value || null })} className={inputCls} /></Field>
+            <div id="sec-sponsor" className="space-y-3"><Field label="Sponsor"><Edit value={it.sponsor_name ?? ''} onSave={v => up({ sponsor_name: v.trim() || null })} placeholder="Leader backing it" /></Field>
+              <Field label="Sponsor go" hint="Where and when they said yes"><Edit value={it.sponsor_go ?? ''} onSave={v => up({ sponsor_go: v.trim() || null })} placeholder="e.g. Said go by email, Dec 9" /></Field></div>
+            <Field label="Activation date"><input type="date" value={it.field_activation ?? ''} onChange={e => up({ field_activation: e.target.value || null })} className={inputCls} /></Field>
             <Field label="Influenced pipeline" hint={it.revenue_number ? money(it.revenue_number) : ''}><Edit type="number" value={String(it.revenue_number ?? '')} onSave={v => up({ revenue_number: v ? Number(v) : null })} placeholder="Dollars" /></Field>
             <Field label="Story arc"><select value={it.story_arc} onChange={e => up({ story_arc: e.target.value })} className={inputCls}>{ARCS.map(a => <option key={a.name}>{a.name}</option>)}</select></Field>
             <Field label="Season"><select value={it.season} onChange={e => up({ season: e.target.value })} className={inputCls}>{data.seasons.map(s => <option key={s.id} value={s.id}>{s.name} · {s.span}</option>)}</select></Field>
-            <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={it.backlog} onChange={e => up({ backlog: e.target.checked })} />On hold (off the board)</label>
+            
           </div>
         </Panel>
       </aside>

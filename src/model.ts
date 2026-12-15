@@ -1,26 +1,19 @@
 // Rules the whole app shares: stops and gates, gate checks, priority, progress, capacity and rollups.
 import type { Assignment, Data, GateKey, Item, Kpi, Person, Role, Stop } from './types'
 
-export const STOPS: Stop[] = ['ask', 'size', 'plan', 'build', 'live', 'closed']
-export const STOP_LABEL: Record<Stop, string> = { ask: 'Ask', size: 'Size', plan: 'Plan', build: 'Build', live: 'Live', closed: 'Closed' }
-export const STOP_HINT: Record<Stop, string> = {
-  ask: 'Requests land here', size: 'Effort and value scored', plan: 'KPI, owner and date set',
-  build: 'Work in progress', live: 'In the field', closed: 'Result proven',
+export const STOPS: Stop[] = ['request', 'scope', 'build', 'activate', 'close']
+export const STOP_LABEL: Record<Stop, string> = { request: 'Request', scope: 'Scope', build: 'Plan & Build', activate: 'Activate & Reinforce', close: 'Close' }
+// The gate you pass to leave each stop, and the question its approver answers.
+export const GATE_AFTER: Partial<Record<Stop, GateKey>> = { request: 'take', scope: 'commit', build: 'ready', activate: 'proven' }
+export const GATE_LABEL: Record<GateKey, string> = { take: 'Take it', commit: 'Commit', ready: 'Ready', proven: 'Proven' }
+export const GATE_Q: Record<GateKey, string> = {
+  take: 'Should we take it?', commit: 'Do we have room, and has the sponsor said go?',
+  ready: 'Is the field ready for it?', proven: 'Did it move the number?',
 }
-// The gate you pass to leave each stop.
-export const GATE_AFTER: Partial<Record<Stop, GateKey>> = { ask: 'sponsor', size: 'capacity', plan: 'go', build: 'ready', live: 'proven' }
-export const GATE_LABEL: Record<GateKey, string> = { sponsor: 'Sponsor', capacity: 'Capacity', go: 'Go', ready: 'Ready', proven: 'Proven' }
+// The sign-off as the approver's own check, and the button that gives it.
 export const SIGN_OFF: Record<GateKey, string> = {
-  sponsor: 'Sponsor agreed to back it', capacity: 'Team lead approved the effort',
-  go: 'Sponsor said go', ready: 'Field readiness signed off', proven: 'Result reviewed with sponsor',
+  take: 'Leader takes it on', commit: 'Leader approves the effort', ready: 'Leader signs off field readiness', proven: 'Leader confirms the sponsor reviewed the result',
 }
-
-// The same checks worded as the decision still owed, for the Needs a decision strip.
-const SIGN_OFF_ASK: Record<GateKey, string> = {
-  sponsor: 'needs a sponsor to back it', capacity: 'needs the team lead to approve effort',
-  go: 'needs the sponsor\'s go', ready: 'needs field readiness sign-off', proven: 'needs the result reviewed with the sponsor',
-}
-
 export const ARCS: { name: string; color: string; soft: string; text: string }[] = [
   { name: 'Seller onboarding', color: '#7C3AED', soft: '#F3EEFF', text: '#5B21B6' },
   { name: 'Partner growth', color: '#0D9488', soft: '#E6F6F4', text: '#115E59' },
@@ -54,6 +47,15 @@ export function leadOf(itemId: string, assignments: Assignment[]): string | null
   return assignments.find(a => a.item_id === itemId && a.role === 'lead')?.person_id ?? null
 }
 
+// The enablement leader signs every gate. When the leader owns the item, the next person on the team signs Commit,
+// so nobody approves their own effort.
+export function leaderId(d: Data): string { return (d.people.find(p => /lead$/i.test(p.title)) ?? d.people[0])?.id ?? '' }
+export function approverFor(it: Item, gate: GateKey, d: Data): string {
+  const leader = leaderId(d)
+  if (gate === 'commit' && leadOf(it.id, d.assignments) === leader) return d.people.find(p => p.id !== leader)?.id ?? leader
+  return leader
+}
+
 export const kpiNow = (k: Kpi) => k.history.length ? k.history[k.history.length - 1] : k.baseline
 
 // Share of the way from baseline to target, 0 to 1. Works for KPIs where lower is better too.
@@ -67,12 +69,15 @@ export function progress(k: Kpi | null): number | null {
 export function wsjf(i: Pick<Item, 'value' | 'urgency' | 'risk' | 'points'>): number {
   return Math.round(((i.value + i.urgency + i.risk) / Math.max(1, i.points)) * 10) / 10
 }
+// Requests have no score until they are scoped.
+export const scored = (i: Item) => i.stop !== 'request'
 
 // Effort a role costs: the lead carries the full estimate, core members half, consultants one point.
 export function roleCost(role: Role, points: number): number {
   return role === 'lead' ? points : role === 'core' ? Math.ceil(points / 2) : 1
 }
-const COUNTS: Stop[] = ['size', 'plan', 'build', 'live']
+// Load counts committed work only: Plan & Build and Activate & Reinforce.
+export const COUNTS: Stop[] = ['build', 'activate']
 export function load(personId: string, d: Data, season: string): number {
   return d.assignments.reduce((sum, a) => {
     if (a.person_id !== personId) return sum
@@ -80,34 +85,38 @@ export function load(personId: string, d: Data, season: string): number {
     return it && it.season === season && !it.backlog && COUNTS.includes(it.stop) ? sum + roleCost(a.role, it.points) : sum
   }, 0)
 }
+// Load each person would carry if this item were committed.
+export function loadIf(it: Item, d: Data): { person: Person; now: number; after: number }[] {
+  return d.assignments.filter(a => a.item_id === it.id).flatMap(a => {
+    const person = d.people.find(p => p.id === a.person_id)
+    if (!person) return []
+    const now = load(person.id, d, it.season)
+    return [{ person, now, after: COUNTS.includes(it.stop) ? now : now + roleCost(a.role, it.points) }]
+  })
+}
 
 export interface Check { label: string; done: boolean; signOff?: GateKey; fix?: string }
 
-// What must be true to pass a gate. Most checks read from the initiative; the last one is a person's sign-off.
+// What must be true to pass a gate. The last check is always the approver's sign-off.
 export function gateChecks(gate: GateKey, it: Item, d: Data): Check[] {
   const lead = leadOf(it.id, d.assignments)
-  const person = d.people.find(p => p.id === lead)
-  const sign: Check = { label: SIGN_OFF[gate], done: it.gates[gate], signOff: gate }
+  const sign: Check = { label: SIGN_OFF[gate], done: !!it.gates[gate], signOff: gate }
   switch (gate) {
-    case 'sponsor': return [
+    case 'take': return [
       { label: 'Problem written', done: it.summary.trim().length >= 20, fix: 'summary' },
-      { label: 'Sponsor named', done: !!it.sponsor_name, fix: 'sponsor' },
       sign]
-    case 'capacity': return [
-      { label: 'Owner assigned', done: !!lead, fix: 'team' },
+    case 'commit': return [
+      { label: 'Owner named', done: !!lead, fix: 'team' },
       { label: 'Effort and value scored', done: it.points > 0 && it.value > 0, fix: 'priority' },
-      { label: 'Owner has room this season', done: !!person && load(person.id, d, it.season) <= person.capacity, fix: 'team' },
-      sign]
-    case 'go': return [
-      { label: 'Success KPI picked', done: !!it.kpi, fix: 'kpi' },
-      { label: 'Baseline and target set', done: !!it.kpi && it.kpi.target !== it.kpi.baseline, fix: 'kpi' },
-      { label: 'Launch date set', done: !!it.field_activation, fix: 'details' },
+      { label: 'Number it should move, with a goal', done: !!it.kpi && it.kpi.target !== it.kpi.baseline, fix: 'kpi' },
+      { label: 'Team has room this season', done: !!lead && loadIf(it, d).every(x => x.after <= x.person.capacity), fix: 'team' },
+      { label: 'Sponsor said go', done: !!it.sponsor_go, fix: 'sponsor' },
       sign]
     case 'ready': return [
-      { label: 'Launch date set', done: !!it.field_activation, fix: 'details' },
+      { label: 'Activation date set', done: !!it.field_activation, fix: 'details' },
       sign]
     case 'proven': return [
-      { label: 'KPI read since launch', done: !!it.kpi && it.kpi.history.length >= 2, fix: 'kpi' },
+      { label: 'Number read since activation', done: !!it.kpi && it.kpi.history.length >= 2, fix: 'kpi' },
       sign]
   }
 }
@@ -126,32 +135,58 @@ export function canMove(it: Item, to: Stop, d: Data): { ok: true } | { ok: false
 
 export function move(it: Item, to: Stop): Item {
   if (to === it.stop) return it
-  return { ...it, stop: to, stop_entered_at: today(), live_at: to === 'live' && !it.live_at ? today() : it.live_at }
+  return { ...it, stop: to, stop_entered_at: today(), live_at: to === 'activate' && !it.live_at ? today() : it.live_at }
+}
+
+// Sign the gate and move on in one step.
+export function signAndMove(it: Item, gate: GateKey, by: string, note?: string): Item {
+  const signed = { ...it, gates: { ...it.gates, [gate]: { by, at: today(), ...(note ? { note } : {}) } } }
+  const to = STOPS[idx(it.stop) + 1]
+  return to ? move(signed, to) : signed
 }
 
 export function daysSince(iso: string, now = new Date()): number {
   return Math.floor((now.getTime() - new Date(iso + 'T00:00:00').getTime()) / 86400000)
 }
+export const isLate = (it: Item, now = new Date()) => it.stop === 'build' && !!it.field_activation && new Date(it.field_activation + 'T00:00:00') < now
 
-// Things that wait on a person: a sign-off that is the last check left, a launch date that passed, an owner over capacity.
-export interface Need { kind: 'signoff' | 'late' | 'over'; itemId?: string; personId?: string; text: string }
+// Everything that waits on someone. `who` is a person id, or a sponsor's name for people without a seat.
+// kind: decide = a gate sign-off, todo = a step the owner owes, late = activation date passed, review = sponsor reviews the result.
+export interface Need { kind: 'decide' | 'todo' | 'late' | 'request' | 'review' | 'go'; itemId: string; who: string; gate?: GateKey; text: string; since: string }
+const READY_WINDOW = 42 // days before activation when the Ready sign-off is asked for
 export function needs(d: Data, season: string, now = new Date()): Need[] {
   const out: Need[] = []
   for (const it of d.items) {
     if (it.season !== season || it.backlog) continue
     const g = nextGate(it)
-    if (g) {
-      const open = gateChecks(g, it, d).filter(c => !c.done)
-      if (open.length === 1 && open[0].signOff) out.push({ kind: 'signoff', itemId: it.id, text: `${it.title} ${SIGN_OFF_ASK[g]}` })
+    const lead = leadOf(it.id, d.assignments)
+    const since = it.stop_entered_at
+    if (!g) continue
+    const open = gateChecks(g, it, d).filter(c => !c.done && !c.signOff)
+    const approver = approverFor(it, g, d)
+    if (it.stop === 'request') { out.push({ kind: 'request', itemId: it.id, who: approver, gate: g, text: 'Should we take it?', since }); continue }
+    if (isLate(it, now)) { out.push({ kind: 'late', itemId: it.id, who: approver, text: `Missed activation ${it.field_activation}`, since: it.field_activation! }); continue }
+    if (it.stop === 'scope') {
+      const noGo = open.find(c => c.label === 'Sponsor said go')
+      const rest = open.filter(c => c !== noGo)
+      if (rest.length) out.push({ kind: 'todo', itemId: it.id, who: lead ?? approver, gate: g, text: rest[0].label, since })
+      else if (noGo) out.push({ kind: 'go', itemId: it.id, who: it.sponsor_name ?? (lead ?? approver), gate: g, text: 'Sponsor go', since })
+      else out.push({ kind: 'decide', itemId: it.id, who: approver, gate: g, text: GATE_Q[g], since })
+      continue
     }
-    if (it.field_activation && ['plan', 'build'].includes(it.stop) && new Date(it.field_activation + 'T00:00:00') < now)
-      out.push({ kind: 'late', itemId: it.id, text: `${it.title}: launch date passed` })
-  }
-  for (const p of d.people) {
-    const l = load(p.id, d, season)
-    if (l > p.capacity) out.push({ kind: 'over', personId: p.id, text: `${p.name.split(' ')[0]} is at ${l} of ${p.capacity} points` })
+    if (it.stop === 'build') {
+      if (open.length) { if (lead) out.push({ kind: 'todo', itemId: it.id, who: lead, gate: g, text: open[0].label, since }); continue }
+      if (daysSince(it.field_activation!, now) >= -READY_WINDOW) out.push({ kind: 'decide', itemId: it.id, who: approver, gate: g, text: GATE_Q[g], since })
+      continue
+    }
+    if (it.stop === 'activate') out.push({ kind: 'review', itemId: it.id, who: it.sponsor_name ?? approver, gate: g, text: 'Result review', since: it.live_at ?? since })
   }
   return out
+}
+
+// Who is over capacity this season.
+export function overCapacity(d: Data, season: string): { person: Person; load: number }[] {
+  return d.people.map(person => ({ person, load: load(person.id, d, season) })).filter(x => x.load > x.person.capacity)
 }
 
 export interface Rollup { name: string; unit: Kpi['unit']; kind: Kpi['kind']; better: Kpi['better']; now: number; target: number; baseline: number; progress: number; count: number; series: number[] }
@@ -196,4 +231,15 @@ export const initials = (p: Pick<Person, 'name'>) => p.name.split(' ').map(s => 
 export function nextKey(items: Item[]): string {
   const n = Math.max(0, ...items.map(i => Number(i.key.replace(/\D/g, '')) || 0)) + 1
   return `EN-${n}`
+}
+
+// Results count only from activation on: items in Activate & Reinforce or Close.
+export const launched = (items: Item[]) => items.filter(i => i.stop === 'activate' || i.stop === 'close')
+export function impactLine(items: Item[]) {
+  const l = launched(items)
+  const withKpi = l.filter(i => i.kpi)
+  const past = (xs: Item[]) => xs.filter(i => (progress(i.kpi) ?? 0) >= 0.5).length
+  const lead = withKpi.filter(i => i.kpi!.kind === 'leading'), lag = withKpi.filter(i => i.kpi!.kind === 'lagging')
+  const text = `${past(lead)} of ${lead.length} early signs ${lead.length === 1 ? 'is' : 'are'} past halfway to goal. ${past(lag)} of ${lag.length} business results ${lag.length === 1 ? 'is' : 'are'}.`
+  return { text, count: l.length, notMoving: withKpi.filter(i => (progress(i.kpi) ?? 0) < 0.5 && i.stop === 'activate') }
 }
