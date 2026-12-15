@@ -23,14 +23,14 @@ function NotYet({ it, to }: { it: Item; to: string | null }) {
   const [open, setOpen] = useState(false)
   const [why, setWhy] = useState('')
   if (!open) return <Btn onClick={() => setOpen(true)}>Not yet</Btn>
-  return <form className="flex gap-1.5" onSubmit={e => {
+  return <span className="relative"><Btn onClick={() => setOpen(false)}>Not yet</Btn><form className="absolute right-0 top-full z-20 mt-1.5 flex gap-1.5 rounded-xl border border-line bg-white p-2 shadow-lg" onSubmit={e => {
     e.preventDefault(); if (!why.trim()) return
-    if (to) ask(it.id, to, 'not_yet', `Not yet on Commit: ${why.trim()}`)
+    if (to) ask(it.id, to, 'not_yet', why.trim())
     toast(to ? `${it.title} stays in Scope. ${firstName(data, to)} sees why on their Home.` : `${it.title} stays in Scope.`); setOpen(false); setWhy('')
   }}>
     <input autoFocus className="h-8 w-48 rounded-lg border border-line px-2 text-[13px]" placeholder="What's missing?" value={why} onChange={e => setWhy(e.target.value)} />
     <Btn kind="primary" type="submit">Send</Btn><Btn kind="ghost" type="button" onClick={() => setOpen(false)}>Cancel</Btn>
-  </form>
+  </form></span>
 }
 
 const Group = ({ label, children }: { label: string; children: React.ReactNode }) =>
@@ -69,7 +69,8 @@ export function Home() {
   const onRows = new Set(mine.map(n => n.itemId))
   const asks = askedMe.filter(a => !(a.kind === 'signoff' && onRows.has(a.item_id)))
   const waiting = mine.length + asks.length
-  const askLabel = (a: Ask) => a.kind === 'not_yet' ? `${firstName(data, a.from_id)} said not yet` : a.kind === 'signoff' ? `${firstName(data, a.from_id)} asks for your sign-off` : `${firstName(data, a.from_id)} nudged you`
+  const notYetOn = (it: Item) => data.asks.find(a => a.item_id === it.id && a.kind === 'not_yet' && !a.done_at)
+  const askLabel = (a: Ask) => a.kind === 'not_yet' ? `${firstName(data, a.from_id)} said not yet on Commit` : a.kind === 'signoff' ? `${firstName(data, a.from_id)} asks for your sign-off` : `${firstName(data, a.from_id)} nudged you`
   const later = (it: Item) => { const nextS = data.seasons[data.seasons.findIndex(x => x.id === it.season) + 1]
     if (nextS) { save({ ...it, season: nextS.id }); toast(`${it.title} moved to ${nextS.name}.`) } else { save({ ...it, backlog: true }); toast(`${it.title} moved to the backlog.`) } }
 
@@ -94,7 +95,7 @@ export function Home() {
         {(isLeader || waiting > 0) && <Panel title="Waiting on you" count={waiting}>
           {!waiting && <p className="text-[13px] text-muted">Nothing needs your decision right now.</p>}
           {asks.length > 0 && <Group label="Asked of you">{asks.map(a => { const it = data.items.find(i => i.id === a.item_id); if (!it) return null
-            return <Row key={a.id} it={it} detail={`${askLabel(a)} · ${a.text} · ${day(a.created_at)}`}><LinkBtn href={`#/i/${it.id}`}>Open</LinkBtn><Btn kind="ghost" onClick={() => { closeAsk(a.id); toast(`Done. ${firstName(data, a.from_id)} sees it is handled.`) }}><Check size={14} />Done</Btn></Row> })}</Group>}
+            return <Row key={a.id} it={it} detail={`${askLabel(a)}: ${a.text} · ${day(a.created_at)}`}><LinkBtn href={`#/i/${it.id}`}>Open</LinkBtn><Btn kind="ghost" onClick={() => { closeAsk(a.id); toast(`Done. ${firstName(data, a.from_id)} sees it is handled.`) }}><Check size={14} />Done</Btn></Row> })}</Group>}
           {commit.length > 0 && <Group label={`Commit: ${GATE_Q.commit.toLowerCase()}`}>{commit.map(n => { const it = item(n); const lead = leadOf(it.id, data.assignments)
             return <Row key={n.itemId} it={it} detail={`${fullName(data, lead ?? '')} owns it · ${it.points} pts · ${it.sponsor_go ?? ''}${askedLine(it)}`}>
               <Btn kind="primary" onClick={() => signOff(it, 'commit')}><Check size={14} />Approve</Btn><NotYet it={it} to={lead} /></Row> })}</Group>}
@@ -115,7 +116,7 @@ export function Home() {
             const n = all.find(x => x.itemId === it.id)
             const owner = fullName(data, leadOf(it.id, data.assignments) ?? '')
             const detail = role !== 'lead' ? `${owner} owns it. You help (${roleCost(role, it.points)} pts).${n ? ` Waiting on ${firstName(data, n.who)}.` : ''}`
-              : it.stop === 'activate' && it.kpi ? `${it.kpi.name}: add this week's number.` : n ? `Waiting on ${firstName(data, n.who)}: ${n.text.toLowerCase()}.` : 'Nothing waiting.'
+              : it.stop === 'activate' && it.kpi ? `${it.kpi.name}: add this week's number.` : notYetOn(it) ? `${firstName(data, notYetOn(it)!.from_id)} said not yet: ${notYetOn(it)!.text}` : n ? `Waiting on ${firstName(data, n.who)}: ${n.text.replace(/[.?]$/, '').toLowerCase()}.` : 'Nothing waiting.'
             return <Row key={it.id} it={it} detail={detail}><LinkBtn href={`#/i/${it.id}`}>{role === 'lead' && it.stop === 'activate' ? "Add this week's number" : 'Open'}</LinkBtn></Row>
           })}</ul>
         </Panel>}
